@@ -132,12 +132,25 @@ check({
   detail: code ? (missingExt.length ? `missing: ${missingExt.join(', ')}` : 'all installed') : 'VS Code CLI not on PATH',
 });
 
-const docker = capture('docker', ['--version']);
+// Docker Desktop installs its CLI outside PATH until a new shell is opened, so
+// check the well-known location first and fall back to PATH.
+const DOCKER_EXE = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Docker', 'Docker', 'resources', 'bin', 'docker.exe');
+const dockerCmd = existsSync(DOCKER_EXE) ? DOCKER_EXE : 'docker';
+const docker = capture(dockerCmd, ['--version']);
+const dockerServer = docker ? capture(dockerCmd, ['info', '--format', '{{.ServerVersion}}']) : null;
+
 check({
   name: 'Docker Desktop',
   required: false,
   version: docker?.replace('Docker version ', '').split(',')[0] ?? null,
-  detail: docker ? 'installed' : 'optional now — run: scripts\\install-docker.ps1 (as Administrator)',
+  detail: docker ? 'installed' : 'optional now - run: scripts\\install-docker.ps1 (as Administrator)',
+});
+
+check({
+  name: 'Docker engine',
+  required: false,
+  version: dockerServer ?? null,
+  detail: dockerServer ? 'daemon reachable' : 'start Docker Desktop to run containers',
 });
 
 /* ── report ───────────────────────────────────────────────────────────────── */

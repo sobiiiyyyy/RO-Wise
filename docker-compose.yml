@@ -24,7 +24,10 @@ services:
       POSTGRES_PASSWORD: ${PG_APP_PASSWORD:?set PG_APP_PASSWORD in .env}
       POSTGRES_DB: ${PG_DATABASE:-ro_wise}
     ports:
-      - '${PG_DOCKER_PORT:-55432}:5432'
+      # Bound to loopback on purpose: a development database must never be
+      # reachable from the network. Change to '55432:5432' only for a deliberate
+      # remote-access test.
+      - '127.0.0.1:${PG_DOCKER_PORT:-55432}:5432'
     volumes:
       - ro-wise-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -47,7 +50,8 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - '${ADMINER_PORT:-8080}:8080'
+      # 8081, not 8080: Steam's web helper (and several other tools) squat on 8080.
+      - '127.0.0.1:${ADMINER_PORT:-8081}:8080'
     environment:
       ADMINER_DEFAULT_SERVER: postgres
 

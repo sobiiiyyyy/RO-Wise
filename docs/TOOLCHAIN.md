@@ -19,7 +19,7 @@ exists and why anything deviates.
 | JWT + password hashing | ✅ libraries | jose 6, Argon2id (`@node-rs/argon2`) | `backend/` | no |
 | Postman (API testing) | ✅ per-user install | latest | `%LOCALAPPDATA%\Postman\Postman.exe` | no |
 | Git + GitHub | ✅ | Git 2.55.0, GitHub CLI 2.103.3 | `%LOCALAPPDATA%\Programs\gh` | no |
-| Docker / Docker Compose | ❌ blocked | — | — | **yes** (script provided) |
+| Docker / Docker Compose | ✅ | Docker 29.9.2, Compose v5.6.1, WSL 3.0.3 | `C:\Program Files\Docker\Docker` | one-time elevated install (done) |
 | MS Word (documentation) | ✅ already present | Office | — | no |
 | Diagrams / UML | ✅ Mermaid in Markdown | — | `docs/` | no |
 
@@ -64,40 +64,45 @@ matching the exact server major version.
 Verified working: `CREATE EXTENSION vector;` returns 0.8.6, `<->` distance operators evaluate, and an
 HNSW index answers a nearest-neighbour query.
 
-## 4. Docker Desktop — the one thing that needs you
+## 4. Docker Desktop — installed and verified
 
-Docker Desktop requires:
+Docker Desktop requires administrator rights, the **WSL 2** and **Virtual Machine Platform**
+features, a reboot, and virtualisation enabled in BIOS/UEFI. Those steps were performed once with
+the helper scripts in `scripts/`, and the stack is now working.
 
-1. administrator rights (the process running the harness has **Medium integrity** — not elevated),
-2. the **WSL 2** and **Virtual Machine Platform** Windows features,
-3. a **reboot**, and virtualisation enabled in BIOS/UEFI.
+| Component | Version |
+|---|---|
+| Docker client / engine | **29.9.2** |
+| Docker Compose | **v5.6.1** |
+| WSL | **3.0.3.0**, kernel 6.18, `docker-desktop` distro |
+| Resources | 12 CPUs, 7.9 GB assigned |
 
-None of that can be done from a non-elevated, possibly headless session, so it is packaged as a
-script instead.
+Verified: `docker run --rm hello-world` exits 0; `docker compose up -d` brings up the project
+database (PostgreSQL 17.11 + **pgvector 0.8.7**) with a passing healthcheck.
 
-**Easiest — double-click** `scripts\install-docker.cmd`. It requests elevation (UAC prompt) and
-bypasses the execution policy for you.
+**Ports** — deliberately bound to loopback and kept clear of the native instance:
 
-Or from an Administrator PowerShell:
+| Service | URL | Notes |
+|---|---|---|
+| Container PostgreSQL | `127.0.0.1:55432` | native instance owns 5432 |
+| Adminer (DB browser) | <http://127.0.0.1:8081> | 8080 is taken by Steam's web helper |
 
-```powershell
-cd "C:\Users\sohai\OneDrive\Desktop\RO=Wise"
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-docker.ps1
-```
+### Installation notes (kept for reproducibility)
 
-> PowerShell refuses unsigned `.ps1` files under `RemoteSigned`/`AllSigned` policy. Running
-> `.\scripts\install-docker.ps1` directly therefore fails with *"is not digitally signed"*. The
-> `-ExecutionPolicy Bypass` switch scopes the exception to that single invocation — it does not
-> weaken the machine policy.
+- **Execution policy.** PowerShell refuses unsigned `.ps1` files under `RemoteSigned`/`AllSigned`
+  (`"... is not digitally signed"`). Use `scripts\install-docker.cmd`, which self-elevates and
+  passes `-ExecutionPolicy Bypass` for that single invocation. The machine policy is untouched.
+- **`REGDB_E_CLASSNOTREG` / "WSL installation appears to be corrupted".** The WSL Store package was
+  registered but the MSI runtime was not, and `wsl --update` cannot repair a component that is
+  itself broken. Fix: install the official `wsl.x64.msi` from
+  [microsoft/WSL releases](https://github.com/microsoft/WSL/releases) — Microsoft-signed and
+  SHA-256 verified against the published digest. The installer script does this automatically and
+  re-verifies before continuing.
+- **Scripts are ASCII-only.** Windows PowerShell 5.1 decodes `.ps1` as ANSI, so an em dash (`—`)
+  becomes a curly quote and breaks the parser. Keep helper scripts pure ASCII.
 
-The script is two-phase and idempotent: the first run enables the Windows features and asks for a
-reboot; the second installs Docker Desktop silently and starts it. Then `docker compose up -d`
-brings up a PostgreSQL 17 + pgvector container on port **55432** (chosen so it never collides with
-the local instance on 5432).
-
-**Docker is not required for the FYP-I mid-semester demo.** The proposal schedules
-"Dockerized deployment" for the final delivery (FYP-II WBS phase 7), and the local PostgreSQL
-already provides everything the mid slice needs.
+**Docker is not required for the FYP-I mid-semester demo.** The local PostgreSQL already provides
+everything the mid slice needs; the container stack is the FYP-II deployment path.
 
 ## 5. Postman
 
