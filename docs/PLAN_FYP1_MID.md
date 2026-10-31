@@ -367,16 +367,16 @@ secrets; ESLint/Prettier; `npm run verify`.
 **Provable:** `npm run dev` → SPA on :5173, API on :4000, PostgreSQL on :5432, `/health/db`
 returns `PostgreSQL 17.11`; **12 tests green**; production build succeeds.
 
-### Phase 1 — Database foundation, schema v1 & seed data
+### Phase 1 — Database foundation, schema v1 & seed data ✅ *(complete)*
 
-- `0001_extensions.sql` (`citext`, `pgcrypto`), `0002_enums.sql`, `0003_identity.sql`,
-  `0004_plants.sql`, `0005_water_quality.sql`, `0006_audit.sql`.
-- `migrations` bookkeeping table with checksum guard; `db:migrate` / `db:reset`.
-- Idempotent seeds: 5 users (one per role), 2 plants with full config, 14 water-quality parameters
-  with realistic ranges, ~120 readings across 45 days (feed/permeate/concentrate).
-- `database/ERD.md` (Mermaid + column dictionary).
+Delivered: `0001_extensions` → `0005_audit` (5 migrations, 10 tables), a checksum-guarded runner with
+an advisory lock, idempotent seeds (17 parameters + deterministic demo data), `database/ERD.md`, and
+`db:verify` (22 checks: 16 structural + 6 behavioural, run inside a rolled-back transaction).
 
-**Done when:** `db:reset` produces an identical populated database twice in a row.
+**Evidence:** two consecutive `db:reset` runs produced identical counts
+(5 users, 2 plants, 96 readings, 1 632 measurements); `db:verify` 22/22 after both rebuilds.
+Deviation from plan: `pgcrypto` dropped (`gen_random_uuid()` is core since PG13, so no superuser
+dependency), parameters 17 not 14, readings 96 not ~120 (16 dates × 3 points × 2 plants).
 
 ### Phase 2 — Authentication, sessions & RBAC (backend)
 

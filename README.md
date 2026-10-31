@@ -63,6 +63,8 @@ tar -xf .tools/pg/postgresql-*-windows-x64-binaries.zip -C .tools/pg
 | `npm run db:up` / `db:down` / `db:status` | Control the database server |
 | `npm run db:console` | `psql` as the application role |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Schema, demo data, full rebuild |
+| `npm run db:verify` | 22 schema checks — structure, constraints, triggers, cascades |
+| `npm run db:status` | Applied vs. pending migrations |
 | `npm run verify` | typecheck → lint → test → build (the gate every phase must pass) |
 | `npm run doctor` | Verifies every tool the project needs is installed and usable |
 | `npm test` | All workspace tests |

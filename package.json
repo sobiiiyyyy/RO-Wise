@@ -28,8 +28,10 @@
     "db:bootstrap": "node database/scripts/pg.mjs bootstrap",
     "db:console": "node database/scripts/pg.mjs console",
     "db:migrate": "node database/scripts/migrate.mjs",
+    "db:status": "node database/scripts/migrate.mjs --status",
     "db:seed": "node database/scripts/seed.mjs",
     "db:reset": "node database/scripts/reset.mjs",
+    "db:verify": "node database/scripts/verify.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -38,7 +40,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "secrets": "node scripts/check-secrets.mjs",
+    "verify": "node scripts/check-secrets.mjs && npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {
     "concurrently": "^10.0.6",

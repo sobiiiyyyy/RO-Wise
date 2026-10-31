@@ -43,3 +43,17 @@ Thumbs.db
 **/.venv/
 __pycache__/
 *.pyc
+
+# -- Secrets: API keys, tokens, certificates ----------------------------------
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+service-account*.json
+secrets/
+.env.local
+.env.*.local
+.env.production
+.env.staging
