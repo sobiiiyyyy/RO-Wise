@@ -480,14 +480,27 @@ cross-category error path looked up a *unit* as a *category key*, so the message
 values that need manufacturer documentation and domain-expert review (proposal risk R1), and are
 scheduled for FYP-I final phases F2/F3. `CALC_SPEC.md` §6 states this rather than leaving it implied.
 
-### Phase 8 — Hardening, documentation & mid-evaluation pack
+### Phase 8 — Hardening, documentation & mid-evaluation pack ✅ *(complete)*
 
-- Security pass: CSP, rate limits, cookie flags, `npm audit` triage, permission-matrix suite.
-- Docs: `README`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TESTING.md`, `docs/DEMO_SCRIPT.md`,
-  `docs/FYP1_MID_CHECKLIST.md` mapping proposal §11.1 items → evidence.
-- Demo dataset script; coverage report.
+Delivered: `docs/API.md` (every endpoint, permission and error code), `docs/DEMO_SCRIPT.md` (8-minute
+walkthrough with likely questions), `docs/FYP1_MID_CHECKLIST.md` (proposal §11.1 → evidence, security
+matrix, limitations), `docs/TESTING.md` (strategy, isolation rules, tooling gotchas), updated README
+and ERD.
 
-**Done when:** a clean clone runs from the README alone.
+**Security review:** `npm audit --omit=dev` → **0 vulnerabilities**; all 17 findings are dev-only
+(vitest → tinypool, eslint → minimatch) and are triaged in the checklist with the reason the fix is
+deferred to the FYP-I final pass. Secret scan clean across 163 files.
+
+**Bugs found while verifying the pack** (both would have broken a fresh setup):
+1. `db:reset` silently destroyed the pgvector extension — dropping schema `public` CASCADE takes
+   extensions with it, and nothing recreated one that needs a superuser. Added migration
+   `0006_vector.sql` plus extension creation in the superuser bootstrap, so a rebuild restores it.
+   Confirmed: rebuild → `vector=0.8.6` → `db:verify` 22/22.
+2. A backtick inside a template literal comment made `pg.mjs` a syntax error.
+3. `reset.mjs` passed `"pg.mjs bootstrap"` as one filename, so the bootstrap step always failed.
+
+**Done when:** a clean clone runs from the README alone — verified by `db:reset` from zero,
+`npm run verify` green and `doctor` 13/13.
 
 ### 10.1 Dependency graph
 

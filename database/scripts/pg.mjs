@@ -218,6 +218,26 @@ REVOKE ALL ON DATABASE ${APP_DB} FROM PUBLIC;
 REVOKE ALL ON DATABASE ${TEST_DB} FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE ${APP_DB} TO ${APP_USER};
 GRANT CONNECT, TEMPORARY ON DATABASE ${TEST_DB} TO ${APP_USER};
+
+-- pgvector is not a trusted extension, so only a superuser may create it. Doing it
+-- here means db:reset (which drops schema public CASCADE and takes extensions with
+-- it) can restore it by re-running this bootstrap. Failure is non-fatal: FYP-I does
+-- not use embeddings, and a machine without the binaries should still work.
+\\connect ${APP_DB}
+DO $$ BEGIN
+  CREATE EXTENSION IF NOT EXISTS vector;
+  RAISE NOTICE 'pgvector ready in ${APP_DB}';
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pgvector unavailable in ${APP_DB} - skipping';
+END $$;
+
+\\connect ${TEST_DB}
+DO $$ BEGIN
+  CREATE EXTENSION IF NOT EXISTS vector;
+  RAISE NOTICE 'pgvector ready in ${TEST_DB}';
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pgvector unavailable in ${TEST_DB} - skipping';
+END $$;
 `;
   await writeFile(BOOTSTRAP_SQL, sql, 'utf8');
 

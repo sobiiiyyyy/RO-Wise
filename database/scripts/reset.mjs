@@ -28,9 +28,11 @@ function databaseUrl() {
   throw new Error('No database configuration: set PG_APP_PASSWORD or DATABASE_URL in .env');
 }
 
-function run(script) {
-  log(`running ${script}`);
-  execFileSync(process.execPath, [join(ROOT, script)], {
+function run(script, ...args) {
+  log(`running ${script} ${args.join(' ')}`.trim());
+  // Args must be separate argv entries: passing "pg.mjs bootstrap" as one string
+  // makes Node look for a file whose name contains a space.
+  execFileSync(process.execPath, [join(ROOT, script), ...args], {
     stdio: 'inherit',
     cwd: ROOT,
     env: process.env,
@@ -55,6 +57,9 @@ async function main() {
   }
 
   run('database/scripts/migrate.mjs');
+  // Recreate extensions that live in schema public: dropping the schema CASCADE takes
+  // them with it, and pgvector needs a superuser to come back.
+  run('database/scripts/pg.mjs', 'bootstrap');
   run('database/scripts/seed.mjs');
 
   log('done — database rebuilt from zero');

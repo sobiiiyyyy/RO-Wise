@@ -1,6 +1,6 @@
 # Database — entity diagram and design notes
 
-Schema version **0005**. Ten tables. Rebuild from zero with `npm run db:reset`; prove it with
+Schema version **0006**. Ten tables, plus an optional `vector` extension (migration 0006) for the FYP-II knowledge base. Rebuild from zero with `npm run db:reset`; prove it with
 `node database/scripts/verify.mjs` (22 checks: structure, constraints, triggers, cascades).
 
 ---

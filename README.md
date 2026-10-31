@@ -132,8 +132,14 @@ full list. Two rules worth knowing:
 
 | Document | Contents |
 |---|---|
+| [`docs/FYP1_MID_CHECKLIST.md`](docs/FYP1_MID_CHECKLIST.md) | **Start here** — proposal items mapped to evidence, security review, limitations |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 8-minute walkthrough for the evaluation, with likely questions |
+| [`docs/API.md`](docs/API.md) | Every endpoint, permission and error code |
 | [`docs/PLAN_FYP1_MID.md`](docs/PLAN_FYP1_MID.md) | Scope, architecture, data model, phases, risks, roadmap |
+| [`docs/CALC_SPEC.md`](docs/CALC_SPEC.md) | Conversion factors, sources, assumptions, and what is deliberately not built |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test strategy, isolation rules, tooling gotchas |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Every tool installed, its version, location and verification |
+| [`database/ERD.md`](database/ERD.md) | Entity diagram, design decisions, index rationale |
 | [`database/README.md`](database/README.md) | How the local PostgreSQL instance works |
 | [`docs/proposal_extracted.txt`](docs/proposal_extracted.txt) | Full text of the approved proposal |
 
