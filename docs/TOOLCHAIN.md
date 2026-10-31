@@ -138,6 +138,30 @@ left blocking. They are needed only when building the knowledge base in FYP-II:
 **Deliberately not installed:** torch / sentence-transformers (2–3 GB) — only needed when the RAG
 pipeline is actually built.
 
+### 6.1 Open decision — the AI model (deferred to FYP-II)
+
+The proposal's §9 row *"AI: LLM API / suitable language model"* is the one §9 item **not** satisfied,
+by explicit decision:
+
+```
+ollama 0.40.11   installed, API listening on 127.0.0.1:11434
+models           0
+embedding model  none
+LLM API key      none in .env
+```
+
+The runtime exists; the model does not. Nothing in the FYP-I mid slice depends on it — the AI module
+is FYP-II (S6). When that phase starts, choose one of:
+
+| Option | Command / action | Trade-off |
+|---|---|---|
+| Local (recommended for demos) | `ollama pull llama3.2:3b` (2.0 GB) + `ollama pull nomic-embed-text` (274 MB) | Free, offline, private; slower, less fluent |
+| Hosted API | put an `OPENAI_API_KEY` / `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` in `.env` | Best quality and speed; costs money, needs internet during the viva |
+| Both | local default, hosted behind a flag | Most robust, slightly more AI-service code |
+
+The demo argument favours local: an assistant that keeps working when campus Wi-Fi drops is worth
+more at a viva than one that answers more fluently.
+
 ## 7. Reproducing this environment on another machine
 
 ```powershell
