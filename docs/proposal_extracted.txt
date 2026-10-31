@@ -1,0 +1,651 @@
+﻿
+
+center2067946
+FINAL YEAR PROJECT
+
+center3404759RO-WISE
+
+AI-Assisted Reverse Osmosis Water Treatment and Chemical Dosing Management System
+Project Team:
+
+Yumna Mansoor
+{2380137}
+Sohaib Ahmed
+{2380132}
+
+
+
+Project Supervisor:
+
+
+
+Date of Submission: [18 September 2026]
+Submitted in partial fulfillment of the requirements for the degree of
+Bachelor of Science in Computer Science
+in the
+Faculty of Computing and Engineering Sciences
+Shaheed Zulfiqar Ali Bhutto Institute of Science and Technology
+University (SZABIST University) Karachi Campus
+Contents
+1. Introduction
+2. Objective
+3. Problem Description
+4. Target Industry
+5. Methodology
+6. Project Scope
+7. Feasibility Study
+   7.1 Risks Involved
+   7.2 Resource Requirement
+8. Solution Application Areas
+9. Tools/Technology
+10. Expertise of the Team Members
+11. Milestones
+   11.1 FYP-I Features
+   11.2 FYP-II Features
+12. Project Schedule
+13. Work Breakdown Structure
+14. References
+
+
+Introduction
+Reverse Osmosis (RO) is widely used in water treatment to reduce dissolved salts and other unwanted constituents from water. The effectiveness and operating cost of an RO system depend on factors such as feed-water quality, pretreatment, chemical dosing, membrane condition, operating flow and pressure, and regular maintenance. In many small and medium-sized treatment operations, these activities are recorded through separate spreadsheets, laboratory sheets, calculators and manual logs. This makes it difficult to maintain a consistent operational history and can increase the chance of calculation mistakes, excessive chemical use, missed maintenance requirements and delayed identification of performance changes.
+RO-Wise is proposed as a centralized, web-based management and decision-support system for RO water-treatment operations. The system will bring water-quality records, chemical management, dosing calculations, RO performance monitoring, inventory, maintenance, cost and waste analysis, alerts, reporting and AI-assisted technical support into one platform. The system will allow authorized users to record plant and laboratory information, perform validated calculations, compare expected and actual chemical consumption, monitor historical performance and generate reports. An AI assistant will provide contextual answers by combining a curated RO knowledge base with relevant plant data, using a Retrieval-Augmented Generation (RAG) approach.
+The proposed solution is intended to support engineers, operators and supervisors rather than replace professional engineering judgment. Chemical and operational recommendations will be presented as decision support and will be subject to configured plant requirements, equipment specifications, supplier information, standard operating procedures and qualified personnel approval.
+Objective
+
+To design and develop an intelligent desktop-based RO water-treatment management system that centralizes water-quality data, automates validated chemical dosing and RO performance calculations, monitors chemical consumption and plant conditions, manages maintenance and reporting, and provides AI-assisted technical decision support through a domain-specific knowledge base and historical plant data.
+Problem Description
+
+RO water-treatment operations require repeated calculations and continuous monitoring of water quality, flow, pressure, recovery, permeate quality and chemical consumption. When these activities are handled through disconnected spreadsheets, laboratory reports and manual records, operational information becomes difficult to trace and compare over time. Manual unit conversions and dosing calculations may also introduce avoidable errors. In addition, chemical stock, batch information, consumption and maintenance history may be maintained separately, making it difficult for supervisors to understand the complete operating condition of a plant.
+RO-Wise addresses this problem by providing a single system for plant configuration, water-quality records, chemical profiles, dosing calculations, dosing-pump information, RO performance indicators, membrane and maintenance records, inventory, cost and waste analysis, alerts and reports. The platform will compare current readings with historical or configured baselines and highlight unusual changes for review. The AI assistant will answer RO-related queries using retrieved and approved technical information and, where appropriate, contextual plant data. This can reduce repetitive manual work, improve traceability, support more consistent calculations and help treatment staff identify issues earlier. The project will not autonomously control chemical dosing equipment or make unsupervised engineering decisions.
+Target Industry
+
+The primary target industry is the water-treatment and industrial RO sector. The proposed platform can support organizations that operate, install or maintain commercial and industrial RO systems, including water-treatment service providers, manufacturing facilities, pharmaceutical and food-processing plants, textile and chemical industries, and engineering or plant-maintenance organizations. A configurable setup can also represent smaller commercial or residential RO scenarios, although advanced chemical-management and performance features are primarily intended for commercial and industrial treatment environments.
+Methodology
+
+The project will follow an iterative Agile software-development approach. Requirements will first be gathered and converted into functional modules and user stories. The system will then be designed using a modular three-tier architecture consisting of a React-based frontend, a Node.js/Express backend and a PostgreSQL database. RESTful APIs will connect the user interface with application services and the database.
+A calculation engine will implement validated RO and chemical-dosing equations, recovery and salt-rejection calculations, flow and unit conversions, and other agreed engineering calculations. Engineering formulas, limits and chemical information will be configurable and validated against authoritative technical documentation and, where possible, reviewed by a domain expert. The system will not hard-code unverified dosing recommendations.
+The AI component will use a Python/FastAPI service with a Retrieval-Augmented Generation (RAG) pipeline. A curated knowledge base will contain approved RO concepts, treatment guidance, chemical technical information, membrane documentation, troubleshooting material, plant SOPs and project-specific reference material. Relevant information will be retrieved before an answer is generated. The AI will also access selected historical plant metrics through controlled application services so that it can provide context-aware explanations. AI responses will include appropriate uncertainty and verification guidance where a question requires professional engineering judgment.
+The application will be tested using unit tests for calculations, API and integration testing, database validation, role and security testing, usability testing and scenario-based system testing. Docker will be used to create a reproducible development and deployment environment.
+Project Scope
+
+The project scope covers the design and development of a desktop-based RO management and decision-support platform. The system will support multiple plants and role-based users, maintain water-quality and plant-operation records, manage chemical information and inventory, perform validated dosing and RO calculations, monitor performance trends, record membrane and maintenance activities, generate alerts and reports, and provide an AI assistant based on RAG and selected historical plant data.
+The following aspects are outside the primary scope of the FYP:
+• Direct automatic control of pumps, valves or chemical dosing equipment.
+• Physical installation and calibration of industrial sensors as a mandatory project deliverable.
+• Replacement of laboratory instruments or certified water-quality testing.
+• Autonomous engineering decisions or unsupervised chemical-dosing changes.
+• Development of a new RO membrane, chemical formulation or physical water-treatment process.
+• Training a foundation language model from scratch; the AI component will use an existing language model with retrieval and application-level controls.
+The project assumes that users will enter accurate laboratory and plant readings and that plant-specific engineering parameters, approved chemical information and operating procedures are available where required. Thresholds and recommendations will be configurable so that the system can be adapted to different plant designs.
+Feasibility Study
+
+The proposed project is technically and operationally feasible within a one-year FYP timeline because the core solution is a web application built with widely used software technologies. The project can be developed incrementally, beginning with authentication, plant and water-quality management and then adding calculation, monitoring, inventory, reporting and AI features. The physical RO plant is not required for the initial software prototype; realistic and validated sample datasets can be used for development and demonstration.
+Risks Involved
+Risk
+ | Potential Impact
+ | Mitigation
+ | 
+Incorrect engineering formulas or thresholds
+ | Incorrect calculations or misleading recommendations
+ | Validate formulas and configurable limits against authoritative technical sources and domain review.
+ | 
+AI hallucination
+ | Incorrect technical guidance
+ | Use RAG, curated sources, controlled prompts, uncertainty statements and verification guidance.
+ | 
+Poor or incomplete plant data
+ | Weak analysis and inaccurate trends
+ | Input validation, required fields, data-quality checks and clear units.
+ | 
+Scope becoming too large
+ | Delay in FYP completion
+ | Prioritize core features first and treat advanced AI/analytics as staged modules.
+ | 
+Database or API errors
+ | Loss or corruption of operational records
+ | Validation, error handling, testing, backups and transactional database operations.
+ | 
+Security or unauthorized access
+ | Exposure or modification of plant data
+ | JWT authentication, role-based authorization, password hashing and audit logs.
+ | 
+Limited domain expertise
+ | Incorrect interpretation of water-treatment practices
+ | Consult domain literature and seek advisor/domain-expert review for technical assumptions.
+ | 
+Resource Requirement
+The project is primarily software-based and can be developed using standard student computing resources.
+• Laptop/desktop computer capable of running a modern development environment, database and Docker.
+• Internet access for software packages, documentation and AI API services where required.
+• Development tools such as Visual Studio Code, Git and GitHub.
+• PostgreSQL database and pgvector for structured and vectorized knowledge retrieval.
+• Node.js/Express and React development environments.
+• Python environment with FastAPI for the AI/RAG service.
+• A suitable language-model API or locally available model, subject to project resources and institutional policies.
+• Sample/validated RO datasets and technical reference material for system testing.
+Solution Application Areas
+
+RO-Wise can provide value wherever RO operations require repeated calculations, monitoring and record management. Water-treatment companies can use it to manage multiple client or internal plants and maintain centralized operational histories. Industrial facilities can use it to track water quality, chemical consumption, plant performance and maintenance. Supervisors can use dashboards and reports to review trends and operating costs, while engineers and operators can use the calculation and AI modules as technical decision-support tools.
+• Industrial and commercial RO plant operations
+• Water-treatment and RO service companies
+• Pharmaceutical and food-processing water systems
+• Textile and chemical manufacturing facilities
+• Plant maintenance and engineering organizations
+• Training and educational environments for RO process management
+Tools/Technology
+
+Category
+ | Technology / Tool
+ | Purpose
+ | 
+Frontend
+ | React.js
+ | Responsive dashboard, forms, tables, charts and user interface
+ | 
+Backend
+ | Node.js + Express.js
+ | REST APIs, business logic and application services
+ | 
+Database
+ | PostgreSQL
+ | Structured storage for users, plants, readings, chemicals, maintenance and reports
+ | 
+Vector Search
+ | pgvector
+ | Storage/retrieval of embeddings for the RAG knowledge base
+ | 
+AI Service
+ | Python + FastAPI
+ | AI/RAG service and controlled interaction with the knowledge base
+ | 
+AI
+ | LLM API / suitable language model
+ | Natural-language technical assistance and explanation
+ | 
+Visualization
+ | Recharts
+ | Performance and consumption trends
+ | 
+Authentication
+ | JWT + password hashing
+ | Secure authentication and role-based access
+ | 
+Testing
+ | Postman + unit/integration testing tools
+ | API and application testing
+ | 
+Version Control
+ | Git + GitHub
+ | Source-code management and collaboration
+ | 
+Deployment
+ | Docker / Docker Compose
+ | Reproducible development and deployment environment
+ | 
+Documentation
+ | MS Word / diagrams / UML tools
+ | Proposal, SRS, architecture and project documentation
+ | 
+Expertise of the Team Members
+
+The project is aligned with the academic background of Software Engineering/Computer Science students because it requires software design, database management, web development, API development, testing, software architecture, security and AI integration. The team is expected to build on coursework and practical experience in programming, databases, web technologies and software engineering. The water-treatment domain will be learned through technical literature, validated documentation and consultation with the project advisor or a suitable domain expert. The project is intended to divide responsibilities across frontend development, backend/database development, calculations and testing, and AI/RAG integration while maintaining shared understanding of the complete system.
+Milestones
+
+Milestone
+ | Major Deliverables
+ | 
+Requirements & Domain Study
+ | Problem analysis, stakeholder identification, RO domain study, requirements and initial literature review
+ | 
+System Design
+ | Use cases, architecture, database schema, API design, UI wireframes and calculation specification
+ | 
+Core Platform
+ | Authentication, roles, plant management and database foundation
+ | 
+Water Quality & Chemical Modules
+ | Water-quality records, chemical database, inventory and configurable parameters
+ | 
+Calculation Engine
+ | Validated dosing, unit conversion, RO recovery, salt-rejection and related calculation services
+ | 
+Monitoring & Analytics
+ | Plant readings, performance dashboard, trends, health indicators and alerts
+ | 
+Maintenance & Reporting
+ | Membrane/CIP records, maintenance, cost/waste analysis and PDF/Excel reporting
+ | 
+AI/RAG
+ | Knowledge base, retrieval pipeline, AI assistant, controlled plant-data queries and evaluation
+ | 
+Testing & Refinement
+ | Functional, integration, security, usability and calculation testing
+ | 
+Final Delivery
+ | Deployment package, documentation, user manual, final presentation and demonstration
+ | 
+FYP-I Features
+
+FYP-I will focus on research, requirements, system design and implementation of the core operational platform.
+• Problem and domain analysis with literature review
+• System requirements and use-case definition
+• UI/UX wireframes and system architecture
+• Database design and PostgreSQL setup
+• Authentication, user roles and permissions
+• RO plant and configuration management
+• Water-quality data entry and history
+• Chemical master data and basic inventory
+• Core unit-conversion service
+• Initial validated dosing and RO calculation engine
+• Initial dashboard and API integration
+• Initial testing and documentation
+
+FYP-II Features
+
+FYP-II will focus on advanced analytics, AI integration, reporting, refinement and final system validation.
+• Advanced chemical dosing and dosing-pump management
+• RO performance monitoring and trend analytics
+• Recovery, salt-rejection and differential-pressure indicators
+• Chemical consumption versus expected baseline analysis
+• Chemical cost and waste analysis
+• Membrane, maintenance and CIP management
+• Configurable alerts and notifications
+• RO Health Score / operational condition indicator
+• PDF and Excel reports
+• RAG-based RO-AI Assistant
+• Historical plant-data analysis through controlled AI queries
+• AI response evaluation and feedback mechanism
+• Security, usability, integration and end-to-end testing
+• Dockerized deployment and final documentation
+Project Schedule
+
+The following preliminary one-year schedule is aligned with the milestone structure. Exact dates can be adjusted according to the university's official semester calendar and supervisor's approved plan.
+Activity
+ | Fall / FYP-I
+ | Spring / FYP-II
+ | 
+Domain research & literature review
+ | Weeks 1–3
+ | —
+ | 
+Requirements & scope finalization
+ | Weeks 2–4
+ | —
+ | 
+Architecture, database & UI design
+ | Weeks 4–6
+ | —
+ | 
+Authentication & core platform
+ | Weeks 6–9
+ | —
+ | 
+Water quality & chemical modules
+ | Weeks 8–12
+ | —
+ | 
+Calculation engine & API validation
+ | Weeks 10–15
+ | Weeks 1–2
+ | 
+Monitoring & analytics
+ | —
+ | Weeks 2–6
+ | 
+Inventory, cost/waste & alerts
+ | —
+ | Weeks 4–8
+ | 
+Maintenance/CIP & reporting
+ | —
+ | Weeks 6–10
+ | 
+AI knowledge base & RAG
+ | —
+ | Weeks 7–12
+ | 
+AI plant-data integration
+ | —
+ | Weeks 10–13
+ | 
+Testing & refinement
+ | Weeks 13–16
+ | Weeks 12–15
+ | 
+Final documentation & presentation
+ | —
+ | Weeks 15–16
+ | 
+
+Preliminary Gantt View
+Task
+ | W1
+ | W2
+ | W3
+ | W4
+ | W5
+ | W6
+ | W7
+ | W8
+ | W9
+ | W10
+ | W11
+ | W12
+ | W13
+ | W14
+ | W15
+ | W16
+ | 
+Research & requirements
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+Architecture & database
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+Core platform
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+Water & chemical modules
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+Calculation engine
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+Testing FYP-I
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+Monitoring & analytics
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+Inventory/cost/alerts
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+Maintenance & reporting
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+AI/RAG
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+ | 
+AI plant-data integration
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+ | 
+ | 
+Final testing
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | ■
+ | ■
+ | 
+ | 
+Documentation/presentation
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | ■
+ | ■
+ | 
+Work Breakdown Structure
+The Work Breakdown Structure (WBS) divides the project into semester-based phases and software-development activities. Each phase follows the selected Agile/iterative SDLC process, including analysis, design, implementation, testing and review.
+FYP-I WBS — Fall Semester
+Phase
+ | Tasks
+ | Expected Outcome
+ | 
+1. Research & Analysis
+ | RO domain study; stakeholder analysis; literature review; requirements gathering
+ | Approved problem definition and requirements
+ | 
+2. Planning & Design
+ | Use cases; architecture; database schema; API plan; UI wireframes
+ | System design baseline
+ | 
+3. Core Development
+ | Authentication; RBAC; plant management; PostgreSQL integration
+ | Working core platform
+ | 
+4. Water & Chemical
+ | Water-quality records; chemical master data; basic inventory
+ | Operational data modules
+ | 
+5. Calculation Engine
+ | Unit conversion; dosing calculations; recovery/salt-rejection calculations; validation
+ | Reusable calculation services
+ | 
+6. FYP-I Testing
+ | Unit/API tests; data validation; usability review; defect fixing
+ | FYP-I prototype and test evidence
+ | 
+FYP-II WBS — Spring Semester
+Phase
+ | Tasks
+ | Expected Outcome
+ | 
+1. Monitoring & Analytics
+ | Plant readings; trends; performance indicators; health score
+ | Operational analytics dashboard
+ | 
+2. Chemical Optimization
+ | Consumption baseline; cost/waste analysis; pump records; alerts
+ | Chemical management and alerts
+ | 
+3. Maintenance & Reports
+ | Membrane/CIP; maintenance history; PDF/Excel reports
+ | Maintenance and reporting subsystem
+ | 
+4. AI/RAG
+ | Knowledge curation; embeddings; retrieval; AI assistant; plant-data tools
+ | Context-aware RO-AI assistant
+ | 
+5. Integration & Security
+ | End-to-end APIs; authorization; audit logs; error handling
+ | Integrated secure system
+ | 
+6. Validation
+ | Calculation tests; integration; AI evaluation; usability; performance
+ | Validated final release
+ | 
+7. Final Delivery
+ | Docker deployment; user manual; final report; presentation/demo
+ | Complete FYP-II deliverables
+ | 
+References
+
+The following references will be used to support the technical and engineering aspects of the proposed system. Final implementation values, formulas and chemical-specific recommendations will be cross-checked against current manufacturer documentation, plant SOPs and domain-expert review before being incorporated into the software.
+[1] M. Wilf, “Design Principles and Operating Parameters for Reverse Osmosis Systems,” Balaban Publishers, 2005.
+[2] C. Fritzmann, J. Löwenberg, T. Wintgens, and T. Melin, “State-of-the-art of reverse osmosis desalination,” Desalination, vol. 216, pp. 1–76, 2007.
+[3] R. W. Baker, “Membrane Technology and Applications,” 3rd ed., Chichester: John Wiley & Sons, 2012.
+[4] American Water Works Association, “Reverse Osmosis and Nanofiltration,” AWWA Manual M46, 2nd ed., Denver: AWWA, 2007.
+[5] S. J. Judd and B. Jefferson, “Membranes for Industrial Wastewater Recovery and Re-use,” Oxford: Elsevier, 2003.
+[6] DuPont Water Solutions, “FilmTec™ Reverse Osmosis Membranes Technical Manual,” DuPont, technical documentation.
+[7] World Health Organization, “Guidelines for Drinking-water Quality,” World Health Organization, Geneva.
+[8] PostgreSQL Global Development Group, “PostgreSQL Documentation,” PostgreSQL documentation.
+[9] React Team, “React Documentation,” Meta Open Source.
+[10] OpenAI, “Retrieval-Augmented Generation and language model documentation,” technical documentation, accessed for implementation guidance.
+

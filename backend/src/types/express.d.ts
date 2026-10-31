@@ -1,3 +1,5 @@
+import type { GlobalRole, Permission } from '@ro-wise/shared';
+
 /**
  * Express request augmentation.
  *
@@ -15,7 +17,7 @@ export interface AuthenticatedPrincipal {
   userId: string;
   email: string;
   fullName: string;
-  globalRole: import('@ro-wise/shared').GlobalRole;
-  permissions: import('@ro-wise/shared').Permission[];
+  globalRole: GlobalRole;
+  permissions: Permission[];
   plantIds: string[];
 }
