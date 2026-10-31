@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { loadDotEnv } from '../src/config/dotenv.ts';
 
 /**
@@ -54,3 +56,21 @@ execFileSync(
   [fileURLToPath(new URL('../../database/scripts/migrate.mjs', import.meta.url))],
   { stdio: 'ignore', env: process.env }
 );
+
+/**
+ * Reference data (the parameter master) is part of the schema's meaning, not test
+ * furniture: readings are validated against it, so the test database needs it too.
+ * The seed file is idempotent (ON CONFLICT DO UPDATE).
+ */
+const reference = new pg.Client({ connectionString: testUrl, application_name: 'ro-wise-test-setup' });
+await reference.connect();
+try {
+  await reference.query(
+    readFileSync(
+      fileURLToPath(new URL('../../database/seeds/001_reference.sql', import.meta.url)),
+      'utf8'
+    )
+  );
+} finally {
+  await reference.end();
+}

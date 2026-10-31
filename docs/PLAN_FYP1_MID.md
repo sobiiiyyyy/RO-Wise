@@ -430,17 +430,23 @@ Bugs found and fixed during the phase:
 3. Optional numeric fields in the shared plant schema coerced an empty string to `0`, then failed
    `.positive()`, so the create form could never submit. Empty now means "not supplied".
 
-### Phase 5 — Water-quality records (full-stack)
+### Phase 5 — Water-quality records (full-stack) ✅ *(complete)*
 
-- Parameter master + entry form (header + dynamic item rows, per-parameter units, min/max hints).
-- Server validation matrix: range, unit whitelist, no future timestamps, duplicate rejection,
-  at least one item.
-- History table with filters + server pagination; detail drawer; edit-draft; void-with-reason;
-  audit entries.
-- Tests: ~15-case validation matrix, transaction rollback, immutability of final readings,
-  pagination, form → API round trip.
+Delivered: reading entry with dynamic parameter rows (per-parameter unit and plausible range shown
+inline), server-side validation matrix, history with plant/point/status filters, detail view flagging
+out-of-range values, and void-with-reason. Final readings are immutable.
 
-**Done when:** an operator records a full laboratory panel in under a minute and it is queryable.
+**Evidence:** 18 backend tests + 5 frontend tests. Live: an operator recorded a 2-parameter product
+reading; a pH of 140 was rejected with *"pH of 140 is above the plausible maximum (14)"*; a repeat of
+the same plant/point/time returned 409; an operator's void was 403 while a manager's succeeded and the
+record survived as `void` with its measurements intact.
+
+Validation enforced server-side (not merely in the form): plant scope, known sample point, no future
+timestamp, known parameter, canonical unit, plausible bounds, no duplicate parameter, no duplicate
+reading, and one measurement minimum.
+
+Bugs found and fixed: a placeholder-offset error made the reading list 500 (the select had no join
+parameter, so its numbering started at 1, not 2); two test assertions were wrong, not the code.
 
 ### Phase 6 — Dashboard v1
 

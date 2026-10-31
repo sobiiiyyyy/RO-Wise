@@ -32,7 +32,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Water quality',
     icon: FlaskConical,
     permission: 'reading:read',
-    pending: true,
   },
   {
     to: '/converter',
