@@ -1,22 +1,34 @@
 import { Route, Routes } from 'react-router-dom';
-import { HomePage } from '@/pages/HomePage';
+import { RequireAuth } from '@/components/RequireAuth';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { ForbiddenPage } from '@/pages/ForbiddenPage';
+import { LoginPage } from '@/pages/LoginPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
+/**
+ * Route table.
+ *
+ * The authenticated branch is wrapped once, so a new page cannot accidentally be
+ * public: any route added inside the `AppLayout` parent inherits the guard.
+ */
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+
       <Route
-        path="*"
         element={
-          <div className="mx-auto max-w-xl px-6 py-24 text-center">
-            <p className="font-mono text-sm text-ink-500">404</p>
-            <h1 className="mt-2 text-xl font-semibold">Page not found</h1>
-            <p className="mt-2 text-sm text-ink-500">
-              The page you requested does not exist.
-            </p>
-          </div>
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
         }
-      />
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="forbidden" element={<ForbiddenPage />} />
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

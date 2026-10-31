@@ -1,23 +1,32 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query';
-import { api } from './api.ts';
+import { api } from './api';
+import { authReducer, type AuthState } from '@/features/auth/authSlice';
 
 /**
  * Store composition.
  *
- * Deliberate rule: slices hold only what the server does not — the session
- * token, the active plant, UI preferences. Everything that arrives over HTTP
- * lives in the RTK Query cache, which already deduplicates, caches, retries and
- * invalidates. Mirroring server data into slices is how Redux apps become
- * unmaintainable.
+ * Deliberate rule: slices hold only what the server does not — the session token,
+ * the active plant, UI preferences. Everything that arrives over HTTP lives in the
+ * RTK Query cache, which already deduplicates, caches, retries and invalidates.
+ * Mirroring server data into slices is how Redux apps become unmaintainable.
  */
-export const createStore = () =>
+
+export interface PreloadedState {
+  auth?: AuthState;
+}
+
+export const createStore = (preloaded?: PreloadedState) =>
   configureStore({
     reducer: {
+      auth: authReducer,
       [api.reducerPath]: api.reducer,
     },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
     devTools: import.meta.env.DEV,
+    // `as never` keeps the store's state type inferred from the reducers instead of
+    // being widened by the (partial, test-only) preloaded state.
+    ...(preloaded ? { preloadedState: preloaded as never } : {}),
   });
 
 export const store = createStore();

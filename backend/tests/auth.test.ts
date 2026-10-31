@@ -5,6 +5,7 @@ import { hashPassword } from '../src/lib/password.ts';
 import { addMembership, createTestPlant, createTestUser, resetOperationalData } from './helpers/db.ts';
 
 const app = createApp();
+// secrets-allow: fixed test fixture, not a credential — the database is ro_wise_test
 const PASSWORD = 'CorrectHorse9Battery';
 const BASE = '/api/v1/auth';
 

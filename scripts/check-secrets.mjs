@@ -108,6 +108,12 @@ for (const file of trackedFiles()) {
   const lines = content.split(/\r?\n/);
 
   for (const [index, line] of lines.entries()) {
+    // Explicit, reviewable suppression: a pytest-style marker on the same line or
+    // the line above. Test fixtures and documentation examples use it; production
+    // code should never need to.
+    const previous = lines[index - 1] ?? '';
+    if (line.includes('secrets-allow') || previous.includes('secrets-allow')) continue;
+
     for (const rule of RULES) {
       if (rule.pattern.test(line)) {
         findings.push({ file, line: index + 1, rule: rule.name, hint: rule.hint, excerpt: line.trim().slice(0, 90) });

@@ -40,6 +40,7 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'boom' } });
 });
 
+// secrets-allow: fixed test fixture, not a credential — the database is ro_wise_test
 const PASSWORD = 'CorrectHorse9Battery';
 let passwordHash: string;
 

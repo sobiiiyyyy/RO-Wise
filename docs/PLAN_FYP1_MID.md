@@ -399,14 +399,16 @@ Three defects found and fixed while testing (worth recording, they are the kind 
 
 ### Phase 3 — Frontend shell, Redux architecture & auth UX
 
-- `auth` + `ui` slices, apiSlice baseQuery with single-flight refresh listener, typed hooks.
-- Router guards (public / authenticated / `requirePermission`), role-aware sidebar.
-- Login page (RHF + shared Zod schema), app layout, lazy routes, error boundary, toasts, 404.
-- Design tokens + 15 primitives.
-- Tests: validation, redirect-when-unauthenticated, permission matrix, refresh-on-401, token never
-  persisted to `localStorage`.
+### Phase 3 — Frontend shell, Redux architecture & auth UX ✅ *(complete)*
 
-**Done when:** login → dashboard works in a browser, hard refresh keeps the session.
+Delivered: auth slice (access token in memory only), RTK Query base slice with single-flight refresh,
+route guards (`RequireAuth` + `RequirePermission`), permission-filtered navigation, login page on the
+shared Zod schema, application layout, 12 UI primitives, and a dashboard showing identity, effective
+permissions and plant scope.
+
+**Evidence:** 12 frontend tests (form validation, redirect-when-anonymous, 403 page, refresh-on-401
+with exactly one refresh for two concurrent 401s, token absent from localStorage); live login through
+the Vite proxy returns a cookie with `HttpOnly; SameSite=Strict; Path=/api/v1/auth`.
 
 ### Phase 4 — Plant & configuration management (full-stack)
 
