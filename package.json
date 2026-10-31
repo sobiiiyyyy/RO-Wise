@@ -1,0 +1,50 @@
+{
+  "name": "ro-wise",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RO-Wise — AI-assisted reverse osmosis water treatment and chemical dosing management system",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "workspaces": [
+    "packages/shared",
+    "backend",
+    "frontend"
+  ],
+  "overrides": {
+    "rollup": "4.67.2"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node database/scripts/pg.mjs ensure && concurrently --names api,web --prefix-colors cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev --workspace @ro-wise/backend",
+    "dev:web": "npm run dev --workspace @ro-wise/frontend",
+    "db:up": "node database/scripts/pg.mjs up",
+    "db:down": "node database/scripts/pg.mjs down",
+    "db:status": "node database/scripts/pg.mjs status",
+    "db:init": "node database/scripts/pg.mjs init",
+    "db:bootstrap": "node database/scripts/pg.mjs bootstrap",
+    "db:console": "node database/scripts/pg.mjs console",
+    "db:migrate": "node database/scripts/migrate.mjs",
+    "db:seed": "node database/scripts/seed.mjs",
+    "db:reset": "node database/scripts/reset.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1"
+  }
+}

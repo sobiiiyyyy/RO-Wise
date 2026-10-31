@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+
+# environment — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# local PostgreSQL (binaries + data directory) — machine specific
+.tools/
+database/.pgdata/
+database/backups/
+
+# npm cache used by sandboxed installs
+.npm-cache/
+
+# test / tooling artefacts
+coverage/
+.vitest/
+playwright-report/
+test-results/
+*.log
+logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

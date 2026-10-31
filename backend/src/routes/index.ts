@@ -1,0 +1,7 @@
+import { Router } from 'express';
+import { healthRoutes } from '../modules/health/health.routes.ts';
+
+/** Every feature module is mounted here; the app never imports a module directly. */
+export const apiRouter: Router = Router();
+
+apiRouter.use('/health', healthRoutes);

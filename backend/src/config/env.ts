@@ -1,0 +1,101 @@
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { loadDotEnv } from './dotenv.ts';
+
+// The file is authoritative: see dotenv.ts for why this is an explicit loader.
+loadDotEnv(fileURLToPath(new URL('../../../.env', import.meta.url)));
+
+/**
+ * Environment contract. Parsed once at boot; the process refuses to start on a
+ * bad configuration rather than failing later at an unpredictable moment.
+ */
+const booleanFromString = z
+  .enum(['true', 'false', '1', '0'])
+  .default('false')
+  .transform((value) => value === 'true' || value === '1');
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_NAME: z.string().min(1).default('RO-Wise'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  API_PREFIX: z.string().startsWith('/').default('/api/v1'),
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
+
+  // Either provide a full connection string, or the parts below and let the
+  // application assemble it. Assembling from parts keeps the password in one place.
+  DATABASE_URL: z.string().min(1).optional(),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+
+  PG_HOST: z.string().min(1).default('127.0.0.1'),
+  PG_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
+  PG_APP_USER: z.string().min(1).default('ro_wise_app'),
+  PG_APP_PASSWORD: z.string().min(1).optional(),
+  PG_DATABASE: z.string().min(1).default('ro_wise'),
+  PG_TEST_DATABASE: z.string().min(1).default('ro_wise_test'),
+
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  COOKIE_SECURE: booleanFromString,
+  COOKIE_DOMAIN: z.string().min(1).optional(),
+
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+
+  CLIENT_URL: z.string().min(1).default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().min(1).default('http://localhost:5173'),
+});
+
+export function buildDatabaseUrl(parts: {
+  user: string;
+  password: string;
+  host: string;
+  port: number | string;
+  database: string;
+}): string {
+  const encodedUser = encodeURIComponent(parts.user);
+  const encodedPassword = encodeURIComponent(parts.password);
+  return `postgresql://${encodedUser}:${encodedPassword}@${parts.host}:${parts.port}/${parts.database}`;
+}
+
+const parsed = EnvSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('✖ Invalid environment configuration:\n' + z.prettifyError(parsed.error));
+  process.exit(1);
+}
+
+const data = parsed.data;
+
+// Parts win over a pre-assembled URL: one password, one source of truth.
+const databaseUrl = data.PG_APP_PASSWORD
+  ? buildDatabaseUrl({
+      user: data.PG_APP_USER,
+      password: data.PG_APP_PASSWORD,
+      host: data.PG_HOST,
+      port: data.PG_PORT,
+      database: data.PG_DATABASE,
+    })
+  : data.DATABASE_URL;
+
+if (!databaseUrl) {
+  console.error(
+    '✖ No database configured: set DATABASE_URL, or PG_APP_PASSWORD (plus the other PG_* values).'
+  );
+  process.exit(1);
+}
+
+export const env = {
+  ...data,
+  DATABASE_URL: databaseUrl,
+  isProduction: data.NODE_ENV === 'production',
+  isTest: data.NODE_ENV === 'test',
+  isDevelopment: data.NODE_ENV === 'development',
+  corsOrigins: data.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+};
+
+export type Env = typeof env;
