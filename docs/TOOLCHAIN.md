@@ -73,13 +73,22 @@ Docker Desktop requires:
 3. a **reboot**, and virtualisation enabled in BIOS/UEFI.
 
 None of that can be done from a non-elevated, possibly headless session, so it is packaged as a
-script instead:
+script instead.
+
+**Easiest — double-click** `scripts\install-docker.cmd`. It requests elevation (UAC prompt) and
+bypasses the execution policy for you.
+
+Or from an Administrator PowerShell:
 
 ```powershell
-# In an Administrator PowerShell:
 cd "C:\Users\sohai\OneDrive\Desktop\RO=Wise"
-.\scripts\install-docker.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-docker.ps1
 ```
+
+> PowerShell refuses unsigned `.ps1` files under `RemoteSigned`/`AllSigned` policy. Running
+> `.\scripts\install-docker.ps1` directly therefore fails with *"is not digitally signed"*. The
+> `-ExecutionPolicy Bypass` switch scopes the exception to that single invocation — it does not
+> weaken the machine policy.
 
 The script is two-phase and idempotent: the first run enables the Windows features and asks for a
 reboot; the second installs Docker Desktop silently and starts it. Then `docker compose up -d`

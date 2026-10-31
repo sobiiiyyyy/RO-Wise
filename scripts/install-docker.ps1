@@ -13,8 +13,16 @@
     The script detects which phase is needed and is safe to re-run.
 
 .EXAMPLE
-    # right-click → "Run with PowerShell" as Administrator, or:
-    Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File .\scripts\install-docker.ps1'
+    # Easiest: double-click scripts\install-docker.cmd
+    # (it bypasses the execution policy and requests elevation for you)
+
+    # Or from an Administrator PowerShell:
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-docker.ps1
+
+.NOTES
+    Windows blocks unsigned .ps1 files under RemoteSigned/AllSigned policy. If you
+    see "is not digitally signed", you launched the script without -ExecutionPolicy
+    Bypass — use the .cmd wrapper or the command above.
 
 .NOTES
     Roughly 700 MB of download. Virtualisation must be enabled in BIOS/UEFI.
