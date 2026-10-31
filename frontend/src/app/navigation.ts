@@ -38,7 +38,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Unit converter',
     icon: Calculator,
     permission: 'calculation:run',
-    pending: true,
   },
   { to: '/settings', label: 'Administration', icon: Settings, permission: 'user:manage', pending: true },
 ];

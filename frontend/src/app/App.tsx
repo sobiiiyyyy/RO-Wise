@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { ConverterPage } from '@/pages/ConverterPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlantsPage } from '@/pages/PlantsPage';
 import { ReadingsPage } from '@/pages/ReadingsPage';
@@ -29,6 +30,7 @@ export function App() {
         <Route index element={<DashboardPage />} />
         <Route path="plants" element={<PlantsPage />} />
         <Route path="readings" element={<ReadingsPage />} />
+        <Route path="converter" element={<ConverterPage />} />
         <Route path="forbidden" element={<ForbiddenPage />} />
       </Route>
 

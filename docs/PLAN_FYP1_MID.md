@@ -462,13 +462,23 @@ Design notes: voided readings are excluded from "latest per sample point" but st
 KPI — presenting a voided record as current water quality would be a factual error. Trends are
 oldest-first because a chart that plots time backwards is worse than no chart.
 
-### Phase 7 — Unit-conversion service & calculation core seed
+### Phase 7 — Unit-conversion service & calculation core seed ✅ *(complete)*
 
-- Shared conversion registry: pressure, flow, concentration, conductivity, temperature, volume,
-  mass, percentage (factor/offset, base unit per category).
-- `POST /calculations/convert`, `GET /calculations/units`, UI converter page.
-- `docs/CALC_SPEC.md` documenting each formula and its source.
-- Tests: ≥ 40 cases including round-trip precision (1e-9), invalid unit, cross-category rejection.
+Delivered: one shared conversion registry (7 categories, 30 units, factor/offset model), `GET
+/calculations/units`, `POST /calculations/convert`, the converter UI, and `docs/CALC_SPEC.md` with
+every factor and its source.
+
+**Evidence:** 34 registry/vector tests + 9 API tests + 5 UI tests. Live: 1 bar = 14.503773773 psi,
+25 °C = 77 °F, 1 m³/h = 4.4028675393 gpm, 1850 µS/cm = 1.85 mS/cm, and the plant's 15.5 bar design
+pressure = 224.81 psi. A cross-category request returns 422 naming both quantities.
+
+Two bugs found by the tests: the flow category declared `m3/s` as its base unit without defining it
+(a "base unit" that is not a member is a fiction the maths silently depends on), and the
+cross-category error path looked up a *unit* as a *category key*, so the message said "unknown".
+
+**Deliberately excluded:** dosing, recovery and salt-rejection formulas — they encode engineering
+values that need manufacturer documentation and domain-expert review (proposal risk R1), and are
+scheduled for FYP-I final phases F2/F3. `CALC_SPEC.md` §6 states this rather than leaving it implied.
 
 ### Phase 8 — Hardening, documentation & mid-evaluation pack
 

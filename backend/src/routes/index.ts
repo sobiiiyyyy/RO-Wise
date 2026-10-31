@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authRoutes } from '../modules/auth/auth.routes.ts';
+import { calculationsRoutes } from '../modules/calculations/calculations.routes.ts';
 import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.ts';
 import { healthRoutes } from '../modules/health/health.routes.ts';
 import { plantsRoutes } from '../modules/plants/plants.routes.ts';
@@ -13,3 +14,4 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/plants', plantsRoutes);
 apiRouter.use('/water-quality', waterQualityRoutes);
 apiRouter.use('/dashboard', dashboardRoutes);
+apiRouter.use('/calculations', calculationsRoutes);
