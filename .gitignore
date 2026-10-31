@@ -44,6 +44,12 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# pip scratch directories — leaked into the repo root when TEMP pointed here
+pip-*/
+pip-*.log
+
+# esbuild / vite scratch directory (already above, kept together with other scratch)
+
 # -- Secrets: API keys, tokens, certificates ----------------------------------
 *.pem
 *.key
