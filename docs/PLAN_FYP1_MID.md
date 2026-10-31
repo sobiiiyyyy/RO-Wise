@@ -397,8 +397,6 @@ Three defects found and fixed while testing (worth recording, they are the kind 
 3. `@node-rs/argon2` exports `Algorithm` as an ambient const enum, unusable under
    `verbatimModuleSyntax`; the Argon2id id is pinned with the reason documented.
 
-### Phase 3 — Frontend shell, Redux architecture & auth UX
-
 ### Phase 3 — Frontend shell, Redux architecture & auth UX ✅ *(complete)*
 
 Delivered: auth slice (access token in memory only), RTK Query base slice with single-flight refresh,
@@ -409,8 +407,6 @@ permissions and plant scope.
 **Evidence:** 12 frontend tests (form validation, redirect-when-anonymous, 403 page, refresh-on-401
 with exactly one refresh for two concurrent 401s, token absent from localStorage); live login through
 the Vite proxy returns a cookie with `HttpOnly; SameSite=Strict; Path=/api/v1/auth`.
-
-### Phase 4 — Plant & configuration management (full-stack)
 
 ### Phase 4 — Plant & configuration management (full-stack) ✅ *(complete)*
 
