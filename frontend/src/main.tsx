@@ -10,6 +10,7 @@ import { restoreSession } from '@/features/auth/authSlice';
 // Importing a feature module registers its endpoints on the shared api slice.
 import '@/features/auth/api';
 import '@/features/health/api';
+import '@/features/plants/api';
 import '@/styles/index.css';
 
 const container = document.getElementById('root');

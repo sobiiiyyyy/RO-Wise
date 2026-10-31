@@ -412,14 +412,23 @@ the Vite proxy returns a cookie with `HttpOnly; SameSite=Strict; Path=/api/v1/au
 
 ### Phase 4 — Plant & configuration management (full-stack)
 
-- Plants CRUD (search/sort/pagination, create/edit/archive), config fields (feed source, design
-  capacity, design recovery, stages, vessels, membranes, dosing points).
-- Membership management with safeguards (cannot remove the last manager).
-- Scope enforcement in the repository layer: non-admins see only their memberships' plants.
-- Tests: CRUD, **cross-plant IDOR**, last-manager rule, validation, empty states, optimistic
-  update + rollback.
+### Phase 4 — Plant & configuration management (full-stack) ✅ *(complete)*
 
-**Done when:** a `plant_manager` fully administers their plant and provably cannot see another's.
+Delivered: plant CRUD with full RO configuration, membership management with the last-manager
+safeguard, scope enforced **in SQL** (`EXISTS` against `plant_members`), plants register UI with
+create/edit modal and members dialog, permission-aware actions.
+
+**Evidence:** 21 backend tests + 6 frontend tests. Live: manager sees 2 plants, operator sees 1,
+a foreign plant returns 404 `NOT_FOUND` (not 403 — no existence disclosure), the last-manager
+removal returns 409, and an in-scope edit succeeds.
+
+Bugs found and fixed during the phase:
+1. `findPlantById` had **no scope filter** — any authenticated user could read any plant by id. The
+   cross-plant test existed precisely to catch this and did.
+2. The list endpoint's count query bound an unused parameter (`bind message supplies 1 parameters`)
+   — fixed by building each query's placeholders with an explicit offset.
+3. Optional numeric fields in the shared plant schema coerced an empty string to `0`, then failed
+   `.positive()`, so the create form could never submit. Empty now means "not supplied".
 
 ### Phase 5 — Water-quality records (full-stack)
 

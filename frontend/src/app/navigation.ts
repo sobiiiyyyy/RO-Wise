@@ -26,7 +26,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/plants', label: 'Plants', icon: Factory, permission: 'plant:read', pending: true },
+  { to: '/plants', label: 'Plants', icon: Factory, permission: 'plant:read' },
   {
     to: '/readings',
     label: 'Water quality',

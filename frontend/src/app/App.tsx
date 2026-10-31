@@ -5,6 +5,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { PlantsPage } from '@/pages/PlantsPage';
 
 /**
  * Route table.
@@ -25,6 +26,7 @@ export function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="plants" element={<PlantsPage />} />
         <Route path="forbidden" element={<ForbiddenPage />} />
       </Route>
 

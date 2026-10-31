@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import type { AuthUser } from '@ro-wise/shared';
 import { createStore, type PreloadedState } from '@/app/store';
 
 /**
@@ -26,30 +27,40 @@ export function renderWithProviders(
   return { store, ...render(tree) };
 }
 
-export const authenticatedUser = {
-  id: '11111111-1111-4111-8111-111111111111',
-  email: 'operator@ro-wise.local',
-  fullName: 'Imran Sheikh',
-  globalRole: 'user' as const,
-  status: 'active' as const,
-  permissions: ['plant:read', 'reading:read', 'reading:create'] as const,
-  plants: [
-    {
-      plantId: '22222222-2222-4222-8222-222222222222',
-      code: 'RW-KHI-01',
-      name: 'Karachi Industrial RO-1',
-      role: 'operator' as const,
-    },
-  ],
-  lastLoginAt: null,
-};
+/** A fully-typed user fixture; override only the fields a test cares about. */
+export function testUser(overrides: Partial<AuthUser> = {}): AuthUser {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    email: 'operator@ro-wise.local',
+    fullName: 'Imran Sheikh',
+    globalRole: 'user',
+    status: 'active',
+    permissions: ['plant:read', 'reading:read', 'reading:create'],
+    plants: [
+      {
+        plantId: '22222222-2222-4222-8222-222222222222',
+        code: 'RW-KHI-01',
+        name: 'Karachi Industrial RO-1',
+        role: 'operator',
+      },
+    ],
+    lastLoginAt: null,
+    ...overrides,
+  };
+}
 
-export function authenticatedState() {
+export function authenticatedState(user: AuthUser = testUser()) {
   return {
     auth: {
+      // secrets-allow: obviously fake fixture token used only in component tests
       accessToken: 'test-access-token',
-      user: { ...authenticatedUser, permissions: [...authenticatedUser.permissions] },
+      user,
       status: 'authenticated' as const,
     },
   };
+}
+
+/** Convenience: an authenticated state with an explicit permission set. */
+export function stateWithPermissions(permissions: AuthUser['permissions'], overrides: Partial<AuthUser> = {}) {
+  return authenticatedState(testUser({ ...overrides, permissions }));
 }
