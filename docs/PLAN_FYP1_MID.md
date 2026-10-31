@@ -528,7 +528,7 @@ Coverage gate: backend ≥ 75% overall, ≥ 90% for auth + calculations. We do n
 |---|---|---|
 | Over-scoping the mid demo | Nothing finishes | Hard scope cut in §2; P7 is the only optional phase |
 | Environment friction (no PG/Docker) | Build stalls | PostgreSQL binaries bootstrap (§4.1), one command |
-| OneDrive folder + `node_modules` | Slow installs, file locks, **observed file reversion during this build** | `.gitignore`, git checkpoints each phase; **move the project to `C:\dev\RO-Wise` before FYP-II** |
+| OneDrive folder + `node_modules` | Slow installs, file locks, **observed file reversion during this build** | ✅ **Resolved** — project moved to `C:\dev\RO-Wise` (off OneDrive, no spaces in the path) |
 | Formula credibility questioned | Marks lost | No dosing formula ships before domain review; `CALC_SPEC.md` cites sources |
 | Auth edge cases (refresh loops) | Demo failure | Single-flight refresh with explicit test; hard-refresh test in P3 |
 | Time spent on UI polish | Late core features | Primitives first; no bespoke screens |
@@ -608,5 +608,5 @@ F1–F3 (content work, not code) so spring engineering time goes to retrieval qu
 1. ~~Local PostgreSQL strategy~~ — **decided:** official PostgreSQL 17 binaries under `.tools/pg`,
    no admin, managed by `database/scripts/pg.mjs`.
 2. ~~Mid scope~~ — **decided:** full slice, P0–P8.
-3. **Project location** — OneDrive reverted files during this build. Moving to `C:\dev\RO-Wise`
-   before FYP-II is strongly recommended.
+3. ~~Project location~~ — **decided and done:** the project lives at `C:\dev\RO-Wise`. OneDrive
+   reverted files twice during the build, so it no longer sits in a synced folder.

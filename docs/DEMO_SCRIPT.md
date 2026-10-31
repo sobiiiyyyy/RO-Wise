@@ -8,7 +8,7 @@ Rehearse it once end to end before the evaluation.
 ## Before the session (5 minutes of setup)
 
 ```powershell
-cd "C:\Users\sohai\OneDrive\Desktop\RO=Wise"
+cd "C:\dev\RO-Wise"
 npm run db:up          # PostgreSQL (not a Windows service — it does not auto-start)
 npm run db:seed        # restores the demo dataset if a previous run changed it
 npm run dev            # API :4000 + web :5173

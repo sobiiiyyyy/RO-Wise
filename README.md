@@ -124,7 +124,8 @@ full list. Two rules worth knowing:
 | Port 5432 already in use | Another PostgreSQL is running; stop it or set `PG_PORT` in `.env` |
 | `remove …esbuild-…: Access is denied` during `vite build` | Antivirus/redirected temp directory. `frontend/vite.config.ts` already redirects esbuild's scratch directory to `frontend/.tmp`; if it recurs, clear that folder |
 | Tests fail with `Expected signal to be an instance of AbortSignal` | The suite must run under `happy-dom`, not `jsdom` (see `frontend/vitest.config.ts`) |
-| OneDrive syncs `node_modules` and locks files | Pause OneDrive while installing; long term, keep the project outside OneDrive |
+| OneDrive syncs `node_modules` and locks files | **Resolved:** the project lives at `C:\dev\RO-Wise`. Do not move it back into a synced folder — OneDrive reverted files twice during the original build |
+| `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` after copying the folder | The copy turned the `@ro-wise/shared` workspace symlink into a real directory. Run `npm install` to re-link it |
 
 ---
 
