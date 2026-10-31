@@ -37,3 +37,9 @@ Thumbs.db
 
 # esbuild / vite scratch directory
 .tmp/
+
+# python virtual environments
+.venv/
+**/.venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,9 @@
+# Everything, for a machine with a fast connection:
+#   ai-service/.venv/Scripts/python -m pip install -r ai-service/requirements.txt
+#
+# Split on purpose — see the header comments in each file.
+
+-r requirements-core.txt
+
+# Optional: only needed when building the RAG knowledge base (S6).
+# -r requirements-ingest.txt

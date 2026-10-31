@@ -1,0 +1,13 @@
+# Knowledge-base ingestion dependencies (FYP-II, phase S6).
+#
+# Split out from requirements-core.txt on purpose: these are only needed when
+# PDFs and SOP documents are being parsed into the vector store, and they pull a
+# larger dependency tree.
+#
+#   ai-service/.venv/Scripts/python -m pip install -r ai-service/requirements-ingest.txt
+#
+# On a slow connection these can take a long time to resolve; they are not
+# required for the service to boot.
+
+pypdf>=5.1
+python-multipart>=0.0.12

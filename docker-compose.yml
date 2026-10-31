@@ -1,0 +1,56 @@
+# Docker Compose for RO-Wise.
+#
+# This is the *deployment* path promised by the proposal (§9 Docker / Docker
+# Compose) and the FYP-II home of pgvector. During FYP-I development the project
+# runs PostgreSQL from local binaries instead (database/README.md), so this file
+# is optional until the deployment phase.
+#
+# Ports are deliberately non-default so the container database can run beside
+# the local instance without a conflict:
+#     container 5432  →  host 55432
+#
+#   docker compose up -d          start the database
+#   docker compose down           stop it (data survives in the volume)
+#   docker compose down -v        stop and destroy the data
+
+services:
+  postgres:
+    # Official image with pgvector pre-installed — no third-party binary needed.
+    image: pgvector/pgvector:pg17
+    container_name: ro-wise-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_APP_USER:-ro_wise_app}
+      POSTGRES_PASSWORD: ${PG_APP_PASSWORD:?set PG_APP_PASSWORD in .env}
+      POSTGRES_DB: ${PG_DATABASE:-ro_wise}
+    ports:
+      - '${PG_DOCKER_PORT:-55432}:5432'
+    volumes:
+      - ro-wise-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    # Nothing in a student deployment needs the database reachable from outside
+    # the compose network; the published port exists only for local inspection.
+    security_opt:
+      - no-new-privileges:true
+
+  # Lightweight web UI for inspecting the database during the demo.
+  adminer:
+    image: adminer:latest
+    container_name: ro-wise-adminer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '${ADMINER_PORT:-8080}:8080'
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+
+volumes:
+  ro-wise-pgdata:
+    name: ro-wise-pgdata

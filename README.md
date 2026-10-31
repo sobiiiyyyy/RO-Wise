@@ -64,6 +64,7 @@ tar -xf .tools/pg/postgresql-*-windows-x64-binaries.zip -C .tools/pg
 | `npm run db:console` | `psql` as the application role |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Schema, demo data, full rebuild |
 | `npm run verify` | typecheck → lint → test → build (the gate every phase must pass) |
+| `npm run doctor` | Verifies every tool the project needs is installed and usable |
 | `npm test` | All workspace tests |
 | `npm run format` | Prettier |
 
@@ -130,6 +131,8 @@ full list. Two rules worth knowing:
 | Document | Contents |
 |---|---|
 | [`docs/PLAN_FYP1_MID.md`](docs/PLAN_FYP1_MID.md) | Scope, architecture, data model, phases, risks, roadmap |
+| [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Every tool installed, its version, location and verification |
+| [`database/README.md`](database/README.md) | How the local PostgreSQL instance works |
 | [`docs/proposal_extracted.txt`](docs/proposal_extracted.txt) | Full text of the approved proposal |
 
 ---

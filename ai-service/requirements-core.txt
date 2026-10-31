@@ -1,0 +1,27 @@
+# Python environment for the RO-AI service (FYP-II, Phase S6).
+#
+# Install into a project-local virtual environment so nothing is added to the
+# system Python:
+#   python -m venv ai-service/.venv
+#   ai-service/.venv/Scripts/python -m pip install -r ai-service/requirements-core.txt
+#
+# Deliberately NOT included: torch / sentence-transformers. A local embedding
+# model pulls ~2-3 GB of CUDA wheels and is only needed when the RAG pipeline is
+# actually built. Add them at that point, or use a hosted embedding API.
+#
+# This file is the CORE stack: everything needed for the FastAPI service to run
+# and to read/write vector data. Verified installed on the development machine.
+# Document ingestion lives in requirements-ingest.txt because those wheels are
+# large and only matter when the knowledge base is being built.
+
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+
+# PostgreSQL access from the AI service (vector columns, read-only plant data)
+psycopg[binary]>=3.2
+pgvector>=0.3.6
+
+# HTTP client for the LLM API and for the backend's internal data endpoints
+httpx>=0.27
