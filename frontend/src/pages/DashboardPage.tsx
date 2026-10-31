@@ -1,128 +1,298 @@
-import { Activity, Database, Factory, ShieldCheck } from 'lucide-react';
-import { PLANT_ROLE_LABELS } from '@ro-wise/shared';
-import { useAppSelector } from '@/app/hooks';
-import { selectCurrentUser } from '@/features/auth/authSlice';
+import { useMemo, useState } from 'react';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Activity, AlertTriangle, Beaker, FileText } from 'lucide-react';
+import {
+  DASHBOARD_WINDOWS,
+  SAMPLE_POINT_LABELS,
+  type DashboardWindow,
+} from '@ro-wise/shared';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { Select } from '@/components/ui/Select';
 import { Stat } from '@/components/ui/Stat';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useGetDatabaseHealthQuery, useGetHealthQuery } from '@/features/health/api';
+import { Alert } from '@/components/ui/Alert';
+import { useListPlantsQuery } from '@/features/plants/api';
+import { useGetSummaryQuery } from '@/features/dashboard/api';
 
-/**
- * Landing page after sign-in.
- *
- * Phase 3 shows the session's effective scope — who you are, what you may do and
- * which plants you can see. Phases 4–6 replace the placeholder panels with real
- * operational data; the layout is already the final one.
- */
+/** Brand colours as literal hex — Recharts cannot read CSS custom properties. */
+const SERIES_COLOURS = ['#0e7490', '#38bdf8', '#a16207'];
+
 export function DashboardPage() {
-  const user = useAppSelector(selectCurrentUser);
-  const health = useGetHealthQuery();
-  const database = useGetDatabaseHealthQuery();
+  const [plantId, setPlantId] = useState('');
+  const [days, setDays] = useState<DashboardWindow>(30);
 
-  const firstName = user?.fullName.split(' ')[0] ?? 'there';
+  const { data: plantsData } = useListPlantsQuery({ pageSize: 50 });
+  const { data, isLoading, isError, refetch } = useGetSummaryQuery({
+    plantId: plantId || undefined,
+    days,
+  });
+
+  const plants = plantsData?.items ?? [];
+
+  /** Pivot the trend series into the row-per-timestamp shape Recharts expects. */
+  const chartData = useMemo(() => {
+    if (!data) return [];
+    const rows = new Map<string, Record<string, number | string>>();
+
+    for (const series of data.trends) {
+      const key = `${series.parameter.code} ${SAMPLE_POINT_LABELS[series.samplePoint]}`;
+      for (const point of series.points) {
+        const row = rows.get(point.sampledAt) ?? { sampledAt: point.sampledAt };
+        row[key] = point.value;
+        rows.set(point.sampledAt, row);
+      }
+    }
+
+    return [...rows.values()].sort(
+      (a, b) => new Date(String(a.sampledAt)).getTime() - new Date(String(b.sampledAt)).getTime()
+    );
+  }, [data]);
+
+  const seriesKeys = useMemo(
+    () =>
+      (data?.trends ?? []).map(
+        (series) => `${series.parameter.code} ${SAMPLE_POINT_LABELS[series.samplePoint]}`
+      ),
+    [data]
+  );
+
+  if (isError) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Dashboard" />
+        <Alert tone="danger" title="Could not load the dashboard">
+          <button type="button" onClick={() => void refetch()} className="underline">
+            Retry
+          </button>
+        </Alert>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title={`Welcome back, ${firstName}`}
-        description="Overview of your operational scope and system status."
+        title="Dashboard"
+        description="Operational picture for one plant: what was recorded, what looks wrong, and how quality is moving."
+        actions={
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="Select plant"
+              className="h-9 w-56 text-xs"
+              value={plantId}
+              onChange={(event) => setPlantId(event.target.value)}
+            >
+              <option value="">{data?.plant ? data.plant.name : 'All plants'}</option>
+              {plants
+                .filter((plant) => plant.id !== data?.plant?.id)
+                .map((plant) => (
+                  <option key={plant.id} value={plant.id}>
+                    {plant.name}
+                  </option>
+                ))}
+            </Select>
+
+            <Select
+              aria-label="Select window"
+              className="h-9 w-32 text-xs"
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value) as DashboardWindow)}
+            >
+              {DASHBOARD_WINDOWS.map((window) => (
+                <option key={window} value={window}>
+                  Last {window}d
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
       />
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      {isLoading || !data ? (
         <Card>
-          <CardHeader title="Account" description="Identity and effective role" />
-          <div className="space-y-3">
-            <Stat label="Name" value={user?.fullName ?? '—'} />
-            <Stat label="Role" value={user?.globalRole === 'super_admin' ? 'Super Admin' : 'User'} />
-            <Stat label="Permissions" value={user?.permissions.length ?? 0} hint="from role + plant membership" />
-          </div>
+          <Spinner label="Loading dashboard…" />
         </Card>
-
-        <Card>
-          <CardHeader
-            title="Plants in scope"
-            description="Membership determines which records you can reach"
-            action={<Factory className="h-4 w-4 text-ink-400" aria-hidden />}
-          />
-          {user && user.plants.length > 0 ? (
-            <ul className="space-y-2">
-              {user.plants.map((plant) => (
-                <li
-                  key={plant.plantId}
-                  className="flex items-center justify-between rounded-lg border border-ink-200/70 px-3 py-2 dark:border-ink-700/60"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{plant.name}</p>
-                    <p className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
-                      {plant.code}
-                    </p>
-                  </div>
-                  <StatusPill label={PLANT_ROLE_LABELS[plant.role]} tone="brand" />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No plant assignments"
-              description="An administrator must add you to a plant before you can record or review data."
-            />
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="System status"
-            description="Live checks against the API and database"
-            action={<Activity className="h-4 w-4 text-ink-400" aria-hidden />}
-          />
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs text-ink-500 dark:text-ink-400">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                API
-              </span>
-              <StatusPill
-                label={health.isLoading ? 'Checking…' : health.isSuccess ? 'Operational' : 'Down'}
-                tone={health.isSuccess ? 'success' : health.isLoading ? 'neutral' : 'danger'}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs text-ink-500 dark:text-ink-400">
-                <Database className="h-3.5 w-3.5" aria-hidden />
-                PostgreSQL
-              </span>
-              <StatusPill
-                label={
-                  database.isLoading
-                    ? 'Checking…'
-                    : database.isSuccess
-                      ? (database.data.version ?? 'Operational')
-                      : 'Down'
-                }
-                tone={database.isSuccess ? 'success' : database.isLoading ? 'neutral' : 'danger'}
-              />
-            </div>
-            {health.data ? (
-              <Stat label="Environment" value={health.data.environment} />
-            ) : null}
-          </div>
-        </Card>
-      </section>
-
-      <Card>
-        <CardHeader
-          title="Phase 3 complete — application shell"
-          description="Authentication, session handling and navigation are live. Operational modules land next."
+      ) : !data.plant ? (
+        <EmptyState
+          title="No plant in scope"
+          description="An administrator must assign you to a plant before there is anything to show."
         />
-        <ul className="grid gap-2 text-xs text-ink-600 sm:grid-cols-2 dark:text-ink-300">
-          <li>· Plants and configuration (Phase 4)</li>
-          <li>· Water-quality records (Phase 5)</li>
-          <li>· Dashboard analytics (Phase 6)</li>
-          <li>· Unit conversion tools (Phase 7)</li>
-        </ul>
-      </Card>
+      ) : (
+        <>
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader
+                title={`Readings (${data.windowDays}d)`}
+                description={data.plant.code}
+                action={<FileText className="h-4 w-4 text-ink-400" aria-hidden />}
+              />
+              <Stat label="Recorded" value={data.kpis.readingsInWindow} />
+              <p className="mt-2 text-[11px] text-ink-500 dark:text-ink-400">
+                {data.kpis.drafts} draft · {data.kpis.voided} voided
+              </p>
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Parameters"
+                description="Distinct measurements in the window"
+                action={<Beaker className="h-4 w-4 text-ink-400" aria-hidden />}
+              />
+              <Stat label="Covered" value={data.kpis.parametersRecorded} />
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Out of range"
+                description="Outside the plausibility bounds"
+                action={<AlertTriangle className="h-4 w-4 text-ink-400" aria-hidden />}
+              />
+              <div className="flex items-end justify-between">
+                <Stat label="Measurements" value={data.kpis.outOfRange} />
+                <StatusPill
+                  label={data.kpis.outOfRange === 0 ? 'All plausible' : 'Review needed'}
+                  tone={data.kpis.outOfRange === 0 ? 'success' : 'warning'}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Plants in scope"
+                description="Memberships available to you"
+                action={<Activity className="h-4 w-4 text-ink-400" aria-hidden />}
+              />
+              <Stat label="Total" value={data.kpis.plantsInScope} />
+            </Card>
+          </section>
+
+          <Card>
+            <CardHeader
+              title="Water quality trend"
+              description="Feed versus permeate — the gap is the rejection the plant is achieving"
+            />
+            {chartData.length === 0 ? (
+              <EmptyState
+                title="No trend data in this window"
+                description="Record readings to build a trend, or widen the time window."
+              />
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(120,120,120,0.2)" />
+                    <XAxis
+                      dataKey="sampledAt"
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={(value: string) =>
+                        new Date(value).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      }
+                    />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip
+                      labelFormatter={(value) => new Date(String(value)).toLocaleString()}
+                      contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    {seriesKeys.map((key, index) => (
+                      <Line
+                        key={key}
+                        type="monotone"
+                        dataKey={key}
+                        stroke={SERIES_COLOURS[index % SERIES_COLOURS.length]}
+                        strokeWidth={2}
+                        dot={false}
+                        connectNulls
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+
+          <section className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader title="Latest by sample point" description="Current condition of the plant" />
+              {data.latestByPoint.length === 0 ? (
+                <EmptyState title="No readings yet" />
+              ) : (
+                <ul className="space-y-3">
+                  {data.latestByPoint.map((latest) => (
+                    <li
+                      key={latest.samplePoint}
+                      className="rounded-lg border border-ink-200/70 p-3 dark:border-ink-700/60"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-medium">{SAMPLE_POINT_LABELS[latest.samplePoint]}</p>
+                        <span className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
+                          {new Date(latest.sampledAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {latest.measurements.slice(0, 5).map((measurement) => (
+                          <span
+                            key={measurement.code}
+                            className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] dark:bg-ink-800"
+                            title={measurement.name}
+                          >
+                            {measurement.code} {measurement.value}
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader title="Recent readings" description="Newest records in scope" />
+              {data.recentReadings.length === 0 ? (
+                <EmptyState title="No readings yet" />
+              ) : (
+                <ul className="divide-y divide-ink-200/80 text-xs dark:divide-ink-700/70">
+                  {data.recentReadings.map((reading) => (
+                    <li key={reading.id} className="flex items-center justify-between py-2">
+                      <div>
+                        <p className="font-medium">{SAMPLE_POINT_LABELS[reading.samplePoint]}</p>
+                        <p className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
+                          {new Date(reading.sampledAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <StatusPill
+                        label={reading.status}
+                        tone={
+                          reading.status === 'final'
+                            ? 'success'
+                            : reading.status === 'draft'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
+        </>
+      )}
     </div>
   );
 }

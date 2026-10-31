@@ -11,6 +11,7 @@ import { restoreSession } from '@/features/auth/authSlice';
 import '@/features/auth/api';
 import '@/features/health/api';
 import '@/features/plants/api';
+import '@/features/dashboard/api';
 import '@/features/water-quality/api';
 import '@/styles/index.css';
 

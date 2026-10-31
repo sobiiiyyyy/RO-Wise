@@ -448,12 +448,19 @@ reading, and one measurement minimum.
 Bugs found and fixed: a placeholder-offset error made the reading list 500 (the select had no join
 parameter, so its numbering started at 1, not 2); two test assertions were wrong, not the code.
 
-### Phase 6 — Dashboard v1
+### Phase 6 — Dashboard v1 ✅ *(complete)*
 
-- `GET /dashboard/summary`: latest reading per point, 30-day count, compliance counts, trend series.
-- UI: plant selector, 4 KPI cards, recent-readings table, Recharts line chart, skeletons, empty and
-  error states.
-- Tests: aggregation SQL against seeded fixtures, component tests, no-N+1 check.
+Delivered: `GET /dashboard/summary` (one request returning plant, KPIs, latest reading per sample
+point, trend series and recent readings), and a dashboard UI with plant selector, 7/30/90-day window,
+four KPI cards, a Recharts feed-vs-permeate trend, latest-by-point cards and a recent-readings list.
+
+**Evidence:** 7 backend tests + 5 frontend tests. Live against the seeded plant: 34 readings in 30
+days (1 draft, 2 voided), 17 parameters, three trend series of 11 points each, and a computed salt
+rejection of **96.5%** (feed 1217 mg/L → permeate 43 mg/L). An invalid window returns 422.
+
+Design notes: voided readings are excluded from "latest per sample point" but still counted in the
+KPI — presenting a voided record as current water quality would be a factual error. Trends are
+oldest-first because a chart that plots time backwards is worse than no chart.
 
 ### Phase 7 — Unit-conversion service & calculation core seed
 
