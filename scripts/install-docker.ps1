@@ -3,29 +3,32 @@
     Installs Docker Desktop for RO-Wise. Requires an elevated PowerShell.
 
 .DESCRIPTION
-    Docker Desktop needs two Windows features (WSL 2 + Virtual Machine Platform),
-    a kernel update and a reboot. This script is written as two phases so the
-    reboot cannot leave the machine in a half-configured state:
+    Docker Desktop needs the WSL 2 runtime, the Virtual Machine Platform feature,
+    and a reboot. This script is written in phases so a reboot cannot leave the
+    machine half-configured:
 
-      Phase 1  enable virtualisation features, then ask for a reboot
-      Phase 2  (after reboot) install and start Docker Desktop
+      Phase 1  enable the Windows virtualisation features, then ask for a reboot
+      Phase 2  repair/verify the WSL 2 runtime, install and start Docker Desktop
 
-    The script detects which phase is needed and is safe to re-run.
+    It is idempotent and safe to re-run.
 
 .EXAMPLE
-    # Easiest: double-click scripts\install-docker.cmd
-    # (it bypasses the execution policy and requests elevation for you)
+    Easiest: double-click scripts\install-docker.cmd
+    (it requests elevation and bypasses the execution policy for you)
 
-    # Or from an Administrator PowerShell:
+    Or from an Administrator PowerShell:
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-docker.ps1
 
 .NOTES
-    Windows blocks unsigned .ps1 files under RemoteSigned/AllSigned policy. If you
-    see "is not digitally signed", you launched the script without -ExecutionPolicy
-    Bypass — use the .cmd wrapper or the command above.
+    Windows refuses unsigned .ps1 files under RemoteSigned/AllSigned policy. If
+    you see "is not digitally signed", you launched it without -ExecutionPolicy
+    Bypass - use the .cmd wrapper or the command above.
 
-.NOTES
-    Roughly 700 MB of download. Virtualisation must be enabled in BIOS/UEFI.
+    Deliberately ASCII-only: Windows PowerShell 5.1 reads .ps1 files as ANSI, so
+    curly quotes and dashes corrupt the parse.
+
+    Roughly 900 MB of downloads (WSL MSI + Docker Desktop).
+    Virtualisation must be enabled in BIOS/UEFI.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -42,22 +45,15 @@ function Write-Warn($message) { Write-Host "    $message" -ForegroundColor Yello
 
 if (-not (Test-Elevated)) {
     Write-Host "This script must run as Administrator." -ForegroundColor Red
-    Write-Host "Right-click PowerShell → 'Run as administrator', then run:"
-    Write-Host "  cd '$PSScriptRoot\..'"
-    Write-Host "  .\scripts\install-docker.ps1"
+    Write-Host "Double-click scripts\install-docker.cmd instead, or open an elevated PowerShell."
     exit 1
 }
 
-Write-Host @'
-  ____   ___        __        ___
- |  _ \ / _ \      / /  _  __(_)___ ___
- | |_) | | | |    / /  | |/ / / __/ _ \
- |  _ <| |_| |   / /   |   <| \__ \  __/
- |_| \_\\___/   /_/    |_|\_\_|___/\___|
-      Docker Desktop installer
-'@ -ForegroundColor DarkCyan
+Write-Host "  RO-Wise : Docker Desktop installer" -ForegroundColor DarkCyan
 
-# ── Phase 1: Windows features ────────────────────────────────────────────────
+# ---------------------------------------------------------------------------
+# Phase 1: Windows virtualisation features
+# ---------------------------------------------------------------------------
 $wslFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux
 $vmFeature = Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
 
@@ -86,16 +82,91 @@ if ($wslFeature.State -ne 'Enabled' -or $vmFeature.State -ne 'Enabled') {
 
 Write-Ok 'Virtualisation features already enabled'
 
-# ── Phase 2: WSL kernel + Docker Desktop ─────────────────────────────────────
-Write-Step 'Updating the WSL 2 kernel'
-try {
-    wsl --update | Out-Host
-    wsl --set-default-version 2 | Out-Host
-    Write-Ok 'WSL 2 ready'
-} catch {
-    Write-Warn "wsl --update failed: $($_.Exception.Message) — continuing, Docker will retry at first start"
+# ---------------------------------------------------------------------------
+# Phase 2a: WSL 2 runtime
+#
+# "wsl --update" cannot repair a WSL whose MSI registration is missing - it IS
+# the broken component. Symptom:
+#   WSL installation appears to be corrupted
+#   (Error code: Wsl/CallMsi/Install/REGDB_E_CLASSNOTREG)
+# The fix is to install the official wsl.x64.msi from Microsoft's GitHub release.
+# ---------------------------------------------------------------------------
+
+function Test-WslHealthy {
+    try {
+        $output = & wsl.exe --version 2>&1
+        if ($LASTEXITCODE -ne 0) { return $false }
+        # Collapse to text first: -match on an array returns matching elements.
+        $text = ($output | Out-String)
+        if ($text -match 'REGDB_E_CLASSNOTREG') { return $false }
+        if ($text -match 'Class not registered') { return $false }
+        return $true
+    } catch {
+        # wsl.exe missing entirely, or could not be launched.
+        return $false
+    }
 }
 
+function Get-WslInstaller {
+    # Prefer a copy the repository already downloaded, so this step needs no network.
+    $cacheDir = Join-Path $PSScriptRoot '..\.tools\wsl'
+    $cached = Get-ChildItem $cacheDir -Filter 'wsl.*.x64.msi' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($cached) {
+        Write-Ok "using cached installer: $($cached.Name)"
+        return $cached.FullName
+    }
+
+    Write-Step 'Downloading the WSL MSI from GitHub'
+    $release = Invoke-RestMethod 'https://api.github.com/repos/microsoft/WSL/releases/latest' `
+        -Headers @{ 'user-agent' = 'ro-wise-setup' }
+    $asset = $release.assets | Where-Object { $_.name -like 'wsl.*.x64.msi' } | Select-Object -First 1
+    if (-not $asset) { throw 'no wsl.*.x64.msi asset in the latest WSL release' }
+
+    New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+    $target = Join-Path $cacheDir $asset.name
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $target -UseBasicParsing
+    Write-Ok "downloaded $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)"
+    return $target
+}
+
+if (Test-WslHealthy) {
+    Write-Ok 'WSL 2 runtime already healthy'
+    wsl --set-default-version 2 2>&1 | Out-Host
+} else {
+    Write-Step 'WSL runtime is not registered - repairing with the official MSI'
+    Write-Warn 'This is the REGDB_E_CLASSNOTREG condition; wsl --update cannot fix it.'
+
+    $msi = Get-WslInstaller
+    Write-Step "Installing $([System.IO.Path]::GetFileName($msi))"
+    $msiExit = (Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru).ExitCode
+
+    if ($msiExit -ne 0 -and $msiExit -ne 3010) {
+        Write-Warn "WSL MSI installer exited with code $msiExit"
+        Write-Warn 'Try removing any "Windows Subsystem for Linux" entry in Settings > Apps, then re-run.'
+        exit $msiExit
+    }
+
+    if ($msiExit -eq 3010) {
+        Write-Warn 'A reboot is required to finish the WSL installation.'
+    }
+
+    if (Test-WslHealthy) {
+        Write-Ok 'WSL 2 runtime repaired'
+        wsl --set-default-version 2 2>&1 | Out-Host
+    } elseif ($msiExit -eq 3010) {
+        Write-Warn 'Reboot, then run this script again to install Docker Desktop.'
+        exit 0
+    } else {
+        Write-Warn 'WSL is still not healthy. Run "wsl --status" and share the output.'
+        exit 1
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Phase 2b: Docker Desktop
+# ---------------------------------------------------------------------------
 if (Get-Command docker -ErrorAction SilentlyContinue) {
     Write-Step 'Docker is already installed'
     docker --version | Out-Host
@@ -115,7 +186,7 @@ $process = Start-Process -FilePath $installer `
     -ArgumentList 'install', '--quiet', '--accept-license', '--backend=wsl-2' `
     -Wait -PassThru
 if ($process.ExitCode -ne 0) {
-    Write-Warn "Installer exit code $($process.ExitCode) — check the Docker Desktop log in %TEMP%"
+    Write-Warn "Installer exit code $($process.ExitCode) - check the Docker Desktop log in %TEMP%"
     exit $process.ExitCode
 }
 
@@ -123,7 +194,7 @@ Write-Step 'Starting Docker Desktop'
 $dockerExe = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
 if (Test-Path $dockerExe) {
     Start-Process -FilePath $dockerExe
-    Write-Ok 'started — the whale icon appears in the tray once the engine is ready'
+    Write-Ok 'started - the whale icon appears in the tray once the engine is ready'
 }
 
 Write-Host ''
