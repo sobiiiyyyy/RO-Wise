@@ -2,8 +2,15 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { loadDotEnv } from './dotenv.ts';
 
-// The file is authoritative: see dotenv.ts for why this is an explicit loader.
+/**
+ * The file is authoritative for configuration — see dotenv.ts for why — with one
+ * deliberate exception: `NODE_ENV` set by the *process* outranks the file. Without
+ * this, a test run (NODE_ENV=test) would silently reload `.env`, become
+ * `development`, and disable the test-only settings it depends on.
+ */
+const presetNodeEnv = process.env.NODE_ENV;
 loadDotEnv(fileURLToPath(new URL('../../../.env', import.meta.url)));
+if (presetNodeEnv) process.env.NODE_ENV = presetNodeEnv;
 
 /**
  * Environment contract. Parsed once at boot; the process refuses to start on a
@@ -26,6 +33,12 @@ const EnvSchema = z.object({
   // Either provide a full connection string, or the parts below and let the
   // application assemble it. Assembling from parts keeps the password in one place.
   DATABASE_URL: z.string().min(1).optional(),
+  /**
+   * Explicit override for tooling — the test suite points this at ro_wise_test.
+   * It outranks everything else because a deliberate, named override that loses to
+   * a config file is how a test run ends up truncating the development database.
+   */
+  RO_WISE_DATABASE_URL: z.string().min(1).optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
 
   PG_HOST: z.string().min(1).default('127.0.0.1'),
@@ -69,16 +82,21 @@ if (!parsed.success) {
 
 const data = parsed.data;
 
-// Parts win over a pre-assembled URL: one password, one source of truth.
-const databaseUrl = data.PG_APP_PASSWORD
-  ? buildDatabaseUrl({
-      user: data.PG_APP_USER,
-      password: data.PG_APP_PASSWORD,
-      host: data.PG_HOST,
-      port: data.PG_PORT,
-      database: data.PG_DATABASE,
-    })
-  : data.DATABASE_URL;
+// Precedence, most explicit first:
+//   1. RO_WISE_DATABASE_URL — set by tooling (the test suite). Named, deliberate.
+//   2. the PG_* parts       — one password, one source of truth for normal running.
+//   3. DATABASE_URL         — for a hosted database where only a URL is supplied.
+const databaseUrl =
+  data.RO_WISE_DATABASE_URL ??
+  (data.PG_APP_PASSWORD
+    ? buildDatabaseUrl({
+        user: data.PG_APP_USER,
+        password: data.PG_APP_PASSWORD,
+        host: data.PG_HOST,
+        port: data.PG_PORT,
+        database: data.PG_DATABASE,
+      })
+    : data.DATABASE_URL);
 
 if (!databaseUrl) {
   console.error(

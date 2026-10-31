@@ -378,16 +378,24 @@ an advisory lock, idempotent seeds (17 parameters + deterministic demo data), `d
 Deviation from plan: `pgcrypto` dropped (`gen_random_uuid()` is core since PG13, so no superuser
 dependency), parameters 17 not 14, readings 96 not ~120 (16 dates × 3 points × 2 plants).
 
-### Phase 2 — Authentication, sessions & RBAC (backend)
+### Phase 2 — Authentication, sessions & RBAC (backend) ✅ *(complete)*
 
-- `lib/password.ts` (Argon2id), `lib/jwt.ts` (jose), token repository.
-- `auth` module: bootstrap, login, refresh (rotation + family revocation), logout, me,
-  change-password, lockout, audit events.
-- `rbac` middleware + permission map + `authorize()`; `authenticate()`.
-- Tests: happy path, wrong password, unknown e-mail, expired token, rotated-reuse detection,
-  locked account, 401 vs 403, logout invalidates refresh.
+Delivered: Argon2id hashing (m=19 MiB, t=2, p=1), HS256 access tokens (15 min), opaque refresh
+tokens stored as SHA-256 with rotation + family revocation on replay, self-closing `/auth/bootstrap`,
+progressive lockout, password change that ends every session, audit events for the whole lifecycle,
+`authenticate` + `requirePermission` middleware, and 38 auth/RBAC/token tests.
 
-**Done when:** the whole session lifecycle is demonstrable with curl.
+**Evidence:** 46 backend tests pass; live curl run shows login → `/me`, 401 `UNAUTHENTICATED` with no
+token, 401 `TOKEN_INVALID` for a tampered token, and byte-identical errors for a wrong password and an
+unknown e-mail.
+
+Three defects found and fixed while testing (worth recording, they are the kind that ship silently):
+1. `env.ts` reloading `.env` overwrote `NODE_ENV`, so a "test" run executed as development.
+2. The same reload defeated the test-database override — tests truncated the **development** database.
+   Fixed with a named `RO_WISE_DATABASE_URL` override plus a guard that refuses to truncate any
+   database whose name does not end in `_test`.
+3. `@node-rs/argon2` exports `Algorithm` as an ambient const enum, unusable under
+   `verbatimModuleSyntax`; the Argon2id id is pinned with the reason documented.
 
 ### Phase 3 — Frontend shell, Redux architecture & auth UX
 

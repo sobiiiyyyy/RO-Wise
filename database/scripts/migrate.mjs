@@ -33,6 +33,9 @@ const statusOnly = args.has('--status');
 const log = (message) => console.log(`[migrate] ${message}`);
 
 function databaseUrl() {
+  // Explicit override wins: this is how the test suite points the runner at
+  // ro_wise_test without touching the development database.
+  if (process.env.RO_WISE_DATABASE_URL) return process.env.RO_WISE_DATABASE_URL;
   const { DATABASE_URL, PG_APP_USER, PG_APP_PASSWORD, PG_HOST, PG_PORT, PG_DATABASE } = process.env;
   if (PG_APP_PASSWORD) {
     return `postgresql://${encodeURIComponent(PG_APP_USER)}:${encodeURIComponent(PG_APP_PASSWORD)}@${PG_HOST ?? '127.0.0.1'}:${PG_PORT ?? '5432'}/${PG_DATABASE}`;
