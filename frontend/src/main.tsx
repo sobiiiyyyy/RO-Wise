@@ -12,6 +12,8 @@ import '@/features/auth/api';
 import '@/features/health/api';
 import '@/features/plants/api';
 import '@/features/calculations/api';
+import '@/features/chemicals/api';
+import '@/features/users/api';
 import '@/features/dashboard/api';
 import '@/features/water-quality/api';
 import '@/styles/index.css';

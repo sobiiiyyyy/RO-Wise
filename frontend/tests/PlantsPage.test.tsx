@@ -138,7 +138,7 @@ describe('PlantsPage', () => {
             {
               userId: 'u1',
               email: 'manager@ro-wise.local',
-              fullName: 'Bilal Ahmed',
+              fullName: 'Manager User',
               role: 'plant_manager',
               addedAt: '2026-10-01T00:00:00.000Z',
             },
@@ -154,7 +154,7 @@ describe('PlantsPage', () => {
     await user.click(screen.getByRole('button', { name: '3' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Bilal Ahmed')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/role for bilal ahmed/i)).toHaveValue('plant_manager');
+    expect(await within(dialog).findByText('Manager User')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/role for manager user/i)).toHaveValue('plant_manager');
   });
 });

@@ -163,18 +163,59 @@ Conversion requires the `calculation:run` permission, which every plant role hol
 
 ---
 
-## 6. Deliberately **not** implemented at mid-semester
+## 6. RO performance and dosing engine (FYP-I final)
+
+Implemented in `packages/shared/src/ro-calculations.ts` as pure functions, exposed by
+`POST /calculations/ro-performance` and `POST /calculations/dosing`, and used by the
+**RO & dosing** page. Every impossible input returns a typed failure (HTTP 422) — the engine never
+returns NaN or Infinity.
+
+### 6.1 RO performance
+
+| Output | Formula | Source |
+|---|---|---|
+| Concentrate flow Qc | Qf − Qp | mass balance |
+| Recovery R | Qp ÷ Qf × 100 | DuPont FilmTec Technical Manual; AWWA M46 |
+| Concentration factor | 1 ÷ (1 − R) | Wilf 2005 |
+| Salt rejection | (1 − Cp ÷ Cf) × 100 | DuPont FilmTec Technical Manual |
+| Salt passage | Cp ÷ Cf × 100 | DuPont FilmTec Technical Manual |
+| Concentrate TDS | (Qf·Cf − Qp·Cp) ÷ Qc | salt mass balance |
+| Differential pressure ΔP | Pfeed − Pconcentrate | AWWA M46 |
+| Trans-membrane pressure (simplified) | (Pf + Pc) ÷ 2 − Pp | Baker 2012 |
+| Average flux | Qp × 1000 ÷ (elements × area per element), L/m²·h | DuPont FilmTec Technical Manual |
+| Salt kept out of permeate | Qp × (Cf − Cp) × 24 ÷ 1000, kg/day | mass balance |
+
+Units: flow m³/h, concentration mg/L (TDS), pressure bar. Rejection uses TDS as a proxy for
+conductivity-based rejection — stated on the page. Net driving pressure is **not** calculated: it
+needs osmotic-pressure estimation per stage, which belongs to FYP-II performance normalisation.
+
+### 6.2 Dosing
+
+The engineer supplies the dose; the engine converts it. It never proposes a dose (proposal risk R1).
+
+```
+active g/h      = dose (mg/L) × Q (m³/h)                1 mg/L × 1 m³ = 1 g
+product kg/h    = dose × Q ÷ 1000                        dose "as product"
+                = dose × Q ÷ 1000 ÷ (strength / 100)     dose "as active"
+product L/h     = product kg/h ÷ density (kg/L)
+pump L/h        = product L/h ÷ (day-tank solution % / 100)
+pump mL/min     = pump L/h × 1000 ÷ 60
+kg/day          = product kg/h × operating hours
+days of stock   = stock kg ÷ kg/day
+cost/day        = kg/day × price per kg
+```
+
+Strength and density come from the chemical master data unless the caller overrides them (e.g. a
+batch certificate). A dose outside the supplier's stated range returns a **warning**, not an error:
+the range is supplier guidance, and the decision stays with qualified staff.
+
+### 6.3 Still deliberately not implemented
 
 | Not built | Why | When |
 |---|---|---|
-| Dosing rate (mg/L → g/h → L/h → pump %) | Encodes chemical-specific strength, density, purity and manufacturer limits. Must be validated against supplier documentation and reviewed by a domain expert; the proposal's risk R1 is exactly this. | FYP-I final, phase F2 |
-| RO recovery %, salt rejection %, concentration factor | Depends on flow measurements that the schema does not yet capture (feed/permeate flow per reading). | FYP-I final, phase F3 |
-| Net driving pressure, differential pressure | Needs pressure per stage, not just a single design pressure. | FYP-I final, phase F3 |
-| Cost and waste analysis | Needs chemical inventory and price data. | FYP-II |
-
-Shipping a plausible-looking dosing number that no one validated would be worse than shipping no
-dosing module: the panel is far more likely to ask "where did this 4.2 mg/L come from?" than to
-penalise its absence.
+| Net driving pressure, normalised permeate flow / salt passage | Needs osmotic pressure and temperature-correction factors per membrane model | FYP-II (monitoring & analytics) |
+| Per-reading flows and stage pressures in the log | Schema change to readings; the calculator takes them as inputs for now | FYP-II |
+| Consumption vs expected baseline, cost and waste analysis | Needs a history of dosing calculations against the ledger | FYP-II |
 
 ---
 
@@ -184,7 +225,10 @@ penalise its absence.
 npm test --workspace @ro-wise/backend -- tests/units.test.ts
 ```
 
-34 tests: registry integrity (unique symbols, base unit present, identity conversion), fixed vectors
+plus `tests/ro-calculations.test.ts` (10 hand-worked reference cases for the RO and dosing
+formulas) and the endpoint tests in `tests/chemicals.test.ts`.
+
+34 unit tests: registry integrity (unique symbols, base unit present, identity conversion), fixed vectors
 per category, round-trips, and the two failure modes (unknown unit, cross-category).
 
 Two kinds of test are needed and both are present: **fixed vectors** catch a wrong factor that still

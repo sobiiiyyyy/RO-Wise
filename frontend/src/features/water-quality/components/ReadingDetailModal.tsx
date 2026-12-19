@@ -75,12 +75,8 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <StatusPill label={reading.status.toUpperCase()} tone={STATUS_TONE[reading.status]} />
-            <span className="text-ink-500 dark:text-ink-400">
-              Recorded by {reading.recordedBy.fullName}
-            </span>
-            <span className="text-ink-500 dark:text-ink-400">
-              {reading.items.length} measurements
-            </span>
+            <span className="text-ink-500">Recorded by {reading.recordedBy.fullName}</span>
+            <span className="text-ink-500">{reading.items.length} measurements</span>
           </div>
 
           {reading.status === 'void' ? (
@@ -90,28 +86,28 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
           ) : null}
 
           {reading.notes ? (
-            <p className="rounded-lg bg-ink-100 px-3 py-2 text-xs text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+            <p className="rounded-lg border border-ink-200 bg-brand-50/50 px-3 py-2 text-xs text-ink-600">
               {reading.notes}
             </p>
           ) : null}
 
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-ink-200 text-[10px] uppercase tracking-wider text-ink-500 dark:border-ink-700 dark:text-ink-400">
+              <tr className="border-b border-ink-200 bg-ink-50 text-[10px] uppercase tracking-[0.14em] text-brand-700">
                 <th className="py-2 font-medium">Parameter</th>
                 <th className="py-2 text-right font-medium">Value</th>
                 <th className="py-2 text-right font-medium">Plausible range</th>
                 <th className="py-2 text-right font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-ink-200/80 dark:divide-ink-700/70">
+            <tbody className="divide-y divide-ink-100">
               {reading.items.map((item) => (
                 <tr key={item.parameterId}>
                   <td className="py-2">{item.name}</td>
                   <td className="py-2 text-right font-mono">
                     {item.value} {item.unit}
                   </td>
-                  <td className="py-2 text-right font-mono text-ink-500 dark:text-ink-400">
+                  <td className="py-2 text-right font-mono text-ink-500">
                     {item.minAllowed ?? '—'}–{item.maxAllowed ?? '—'}
                   </td>
                   <td className="py-2 text-right">
@@ -126,9 +122,9 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
           </table>
 
           {voidingOpen ? (
-            <div className="space-y-2 rounded-lg border border-danger/30 bg-danger/5 p-3">
+            <div className="space-y-2 rounded-lg border border-danger/25 bg-danger/5 p-3">
               <p className="text-xs font-semibold text-danger">Void this reading</p>
-              <p className="text-[11px] text-ink-600 dark:text-ink-300">
+              <p className="text-[11px] text-ink-600">
                 The record is kept — it is marked void so the audit trail shows what happened.
                 A corrected reading is recorded separately.
               </p>

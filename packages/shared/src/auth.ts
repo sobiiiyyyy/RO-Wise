@@ -76,6 +76,8 @@ export interface AuthUser {
   permissions: Permission[];
   plants: PlantMembershipSummary[];
   lastLoginAt: string | null;
+  /** True after an administrator issued a temporary password; every screen but "change password" is blocked. */
+  mustChangePassword: boolean;
 }
 
 export interface LoginResponse {
@@ -84,3 +86,43 @@ export interface LoginResponse {
   expiresIn: number;
   user: AuthUser;
 }
+
+/* ── account recovery ──────────────────────────────────────────────────────── */
+
+export const RESET_CODE_LENGTH = 6;
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const verifyResetCodeSchema = z.object({
+  email: emailSchema,
+  code: z
+    .string()
+    .trim()
+    .regex(new RegExp(`^[0-9]{${RESET_CODE_LENGTH}}$`), `Enter the ${RESET_CODE_LENGTH}-digit code`),
+});
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
+
+export const resetPasswordSchema = z.object({
+  resetToken: z.string().min(20).max(200),
+  newPassword: passwordPolicy,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export interface ForgotPasswordResponse {
+  /** Always the same message, whether or not the address belongs to an account. */
+  message: string;
+  /** Seconds before another code may be requested. */
+  resendAfterSeconds: number;
+  /** Seconds the code stays valid. */
+  expiresInSeconds: number;
+}
+
+export interface VerifyResetCodeResponse {
+  resetToken: string;
+  expiresInSeconds: number;
+}
+
+/** Client-side inactivity policy (the server enforces its own, longer limits). */
+export const IDLE_TIMEOUT_MINUTES = 10;
+export const IDLE_WARNING_SECONDS = 30;

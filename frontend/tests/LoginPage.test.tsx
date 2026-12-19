@@ -29,7 +29,7 @@ const SESSION = {
     user: {
       id: '11111111-1111-4111-8111-111111111111',
       email: 'operator@ro-wise.local',
-      fullName: 'Imran Sheikh',
+      fullName: 'Operator User',
       globalRole: 'user',
       status: 'active',
       permissions: ['plant:read'],

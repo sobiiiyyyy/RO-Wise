@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
-import { hashPassword } from '../src/lib/password.ts';
-import { signAccessToken } from '../src/lib/tokens.ts';
+import { hashPassword } from '../src/utils/password.ts';
+import { signAccessToken } from '../src/utils/tokens.ts';
 import { addMembership, createTestPlant, createTestUser, resetOperationalData } from './helpers/db.ts';
 
 const app = createApp();

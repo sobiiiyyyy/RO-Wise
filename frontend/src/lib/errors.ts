@@ -70,9 +70,34 @@ export function messageForCode(code: ErrorCode | 'UNKNOWN'): string {
       return 'Too many failed attempts. The account is temporarily locked.';
     case 'ACCOUNT_INACTIVE':
       return 'This account has been deactivated. Contact an administrator.';
+    case 'CREDENTIALS_EXPIRED':
+      return 'Your temporary password has expired. Ask an administrator to send new credentials.';
+    case 'PASSWORD_CHANGE_REQUIRED':
+      return 'Change your temporary password before continuing.';
     case 'RATE_LIMITED':
-      return 'Too many attempts. Please wait a minute and try again.';
+      return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'INVALID_CODE':
+      return 'That code is incorrect or has expired. Check the e-mail or request a new code.';
+    case 'WEAK_PASSWORD':
+      return 'Choose a stronger password that you have not used before.';
+    case 'SESSION_TIMEOUT':
+      return 'Your session timed out. Sign in again to continue.';
     default:
       return 'Something went wrong. Please try again.';
   }
+}
+
+/** Field-level issues from a 422 response, keyed by path ("feedFlowM3h" → message). */
+export function fieldErrorsFrom(error: unknown): Record<string, string> {
+  const details =
+    typeof error === 'object' && error !== null && 'data' in error
+      ? (error as { data?: { error?: { details?: unknown } } }).data?.error?.details
+      : undefined;
+  const result: Record<string, string> = {};
+  if (Array.isArray(details)) {
+    for (const issue of details as { path?: string; message?: string }[]) {
+      if (issue.path && issue.message && !(issue.path in result)) result[issue.path] = issue.message;
+    }
+  }
+  return result;
 }

@@ -189,7 +189,7 @@ Demo password: `RoWise@2026` — change it before any demonstration.
 
 ```bash
 npm run db:migrate     # apply pending migrations
-npm run db:status      # show applied vs pending
+npm run db:migrate:status   # show applied vs pending
 npm run db:seed        # reference data + demo data (idempotent)
 npm run db:reset       # drop, migrate, seed — from zero
 npm run db:verify      # 22 structural + behavioural checks
@@ -202,3 +202,25 @@ npm run db:verify      # 22 structural + behavioural checks
 3. Must work against an empty database (`db:reset` proves it).
 4. Always `IF NOT EXISTS` for tables and indexes so partial reruns stay safe.
 5. Add a `COMMENT ON` for anything whose purpose is not obvious from its name.
+
+---
+
+## Chemicals and inventory (migration 0007, FYP-I final)
+
+```mermaid
+erDiagram
+  chemicals ||--o{ plant_chemicals : "stocked as"
+  plants ||--o{ plant_chemicals : stocks
+  plant_chemicals ||--o{ inventory_transactions : ledger
+  users ||--o{ inventory_transactions : records
+```
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `chemicals` | Global product master: code, category, strength % w/w, density kg/L, supplier dose range, hazard class | `0 < strength ≤ 100`, `0.5 ≤ density ≤ 3`, `dose_min ≤ dose_max`; soft-deactivated, never deleted |
+| `plant_chemicals` | Which chemicals a plant stocks, the counting unit (kg / L) and reorder level | PK `(plant_id, chemical_id)` |
+| `inventory_transactions` | Append-only stock ledger; balance = `SUM(quantity)` | FK to `plant_chemicals`; sign CHECK: receipt > 0, consumption < 0, adjustment ±; index `(plant_id, chemical_id, occurred_at DESC)` |
+
+Why a ledger and not a `balance` column: a stored number can be overwritten without trace; a ledger
+can be audited line by line, and the API locks the stock line (`SELECT … FOR UPDATE`) so two
+concurrent consumptions cannot drive the balance negative.

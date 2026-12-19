@@ -10,6 +10,9 @@ export default tseslint.config(
       '.tools/**',
       'database/**',
       '.npm-cache/**',
+      // Scratch space for Vite/esbuild and the headless UI smoke test (browser
+      // profile, screenshots) — never application source.
+      '.tmp/**',
     ],
   },
   ...tseslint.configs.recommended,

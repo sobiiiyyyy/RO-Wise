@@ -23,10 +23,7 @@ export function Field({
 }: FieldProps) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label
-        htmlFor={htmlFor}
-        className="block text-xs font-medium text-ink-700 dark:text-ink-300"
-      >
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-ink-700">
         {label}
         {required ? <span className="ml-0.5 text-danger">*</span> : null}
       </label>
@@ -38,7 +35,7 @@ export function Field({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-ink-500 dark:text-ink-400">{hint}</p>
+        <p className="text-xs text-ink-500">{hint}</p>
       ) : null}
     </div>
   );

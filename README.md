@@ -7,7 +7,8 @@ RO-Wise replaces the spreadsheets, laboratory sheets and manual logs used in RO 
 one platform: water-quality records, plant configuration, validated calculations, chemical
 management and — in the second semester — an AI assistant grounded in an approved knowledge base.
 
-This repository currently implements the **FYP-I mid-semester scope**. The plan, phase list and
+This repository implements the **complete FYP-I scope** of the proposal (§11.1), including chemical
+master data and inventory and the RO performance / dosing calculation engine. The plan, phase list and
 deferred work are documented in [`docs/PLAN_FYP1_MID.md`](docs/PLAN_FYP1_MID.md).
 
 ---
@@ -64,8 +65,9 @@ tar -xf .tools/pg/postgresql-*-windows-x64-binaries.zip -C .tools/pg
 | `npm run db:console` | `psql` as the application role |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Schema, demo data, full rebuild |
 | `npm run db:verify` | 22 schema checks — structure, constraints, triggers, cascades |
-| `npm run db:status` | Applied vs. pending migrations |
+| `npm run db:migrate:status` | Applied vs. pending migrations |
 | `npm run verify` | typecheck → lint → test → build (the gate every phase must pass) |
+| `npm run mail:test` | Checks the SMTP login in `.env`; `npm run mail:test -- you@example.com` also sends a sample credentials e-mail |
 | `npm run doctor` | Verifies every tool the project needs is installed and usable |
 | `npm test` | All workspace tests |
 | `npm run format` | Prettier |
@@ -75,7 +77,7 @@ tar -xf .tools/pg/postgresql-*-windows-x64-binaries.zip -C .tools/pg
 ## Project layout
 
 ```
-backend/            Express API — routes → controllers → services → repositories
+backend/            Express API — layered: routes → middlewares → controllers → services → repositories → models
 frontend/           React SPA — app/ (store, router), features/, components/ui/
 database/           Migrations, seeds, ERD and the PostgreSQL lifecycle scripts
 packages/shared/    Zod schemas, enums and types used by BOTH tiers
@@ -136,6 +138,8 @@ full list. Two rules worth knowing:
 | [`docs/FYP1_MID_CHECKLIST.md`](docs/FYP1_MID_CHECKLIST.md) | **Start here** — proposal items mapped to evidence, security review, limitations |
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 8-minute walkthrough for the evaluation, with likely questions |
 | [`docs/API.md`](docs/API.md) | Every endpoint, permission and error code |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Authentication controls: recovery, session timeouts, lockout, threat model |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Backend layering: what each folder may and may not do |
 | [`docs/PLAN_FYP1_MID.md`](docs/PLAN_FYP1_MID.md) | Scope, architecture, data model, phases, risks, roadmap |
 | [`docs/CALC_SPEC.md`](docs/CALC_SPEC.md) | Conversion factors, sources, assumptions, and what is deliberately not built |
 | [`docs/TESTING.md`](docs/TESTING.md) | Test strategy, isolation rules, tooling gotchas |

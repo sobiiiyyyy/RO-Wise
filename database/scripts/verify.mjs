@@ -34,6 +34,9 @@ const fail = (name, detail = '') => results.push({ name, ok: false, detail });
 const EXPECTED_TABLES = [
   'app_settings',
   'audit_logs',
+  'chemicals',
+  'inventory_transactions',
+  'plant_chemicals',
   'plant_members',
   'plants',
   'refresh_tokens',
@@ -97,6 +100,7 @@ async function main() {
       'water_quality_readings_history_idx',
       'refresh_tokens_family_idx',
       'plant_members_unique',
+      'inventory_transactions_stock_idx',
     ]) {
       indexes.includes(index) ? pass(`index ${index}`) : fail(`index ${index}`, 'missing');
     }
@@ -122,6 +126,31 @@ async function main() {
     if (!plantId || !userId || !parameterId) {
       fail('behavioural checks', 'no seed data — run npm run db:seed first');
     } else {
+      const chemicalId = (await client.query('SELECT id FROM chemicals LIMIT 1')).rows[0]?.id;
+      if (chemicalId) {
+        await expectFails(
+          client,
+          'rejects chemical strength above 100 %',
+          `UPDATE chemicals SET product_strength_pct = 150 WHERE id = $1`,
+          [chemicalId],
+          '23514'
+        );
+        await client.query('SAVEPOINT inv');
+        await client.query(
+          `INSERT INTO plant_chemicals (plant_id, chemical_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [plantId, chemicalId]
+        );
+        await expectFails(
+          client,
+          'rejects a consumption with a positive quantity',
+          `INSERT INTO inventory_transactions (plant_id, chemical_id, type, quantity, recorded_by)
+           VALUES ($1, $2, 'consumption', 5, $3)`,
+          [plantId, chemicalId, userId],
+          '23514'
+        );
+        await client.query('ROLLBACK TO SAVEPOINT inv');
+      }
+
       await expectFails(
         client,
         'rejects invalid sample_point',

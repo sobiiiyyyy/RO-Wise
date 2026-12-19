@@ -1,17 +1,29 @@
 import { Router } from 'express';
-import { authRoutes } from '../modules/auth/auth.routes.ts';
-import { calculationsRoutes } from '../modules/calculations/calculations.routes.ts';
-import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.ts';
-import { healthRoutes } from '../modules/health/health.routes.ts';
-import { plantsRoutes } from '../modules/plants/plants.routes.ts';
-import { waterQualityRoutes } from '../modules/water-quality/readings.routes.ts';
+import { authRoutes } from './auth.routes.ts';
+import { calculationRoutes } from './calculation.routes.ts';
+import { chemicalRoutes } from './chemical.routes.ts';
+import { dashboardRoutes } from './dashboard.routes.ts';
+import { healthRoutes } from './health.routes.ts';
+import { inventoryRoutes } from './inventory.routes.ts';
+import { plantRoutes } from './plant.routes.ts';
+import { readingRoutes } from './reading.routes.ts';
+import { userRoutes } from './user.routes.ts';
 
-/** Every feature module is mounted here; the app never imports a module directly. */
+/**
+ * API route table. Request flow for every endpoint:
+ *
+ *   route → middlewares (auth, permission, validation) → controller → service → repository → database
+ *
+ * The app mounts only this router; it never imports a controller directly.
+ */
 export const apiRouter: Router = Router();
 
 apiRouter.use('/health', healthRoutes);
 apiRouter.use('/auth', authRoutes);
-apiRouter.use('/plants', plantsRoutes);
-apiRouter.use('/water-quality', waterQualityRoutes);
+apiRouter.use('/users', userRoutes);
+apiRouter.use('/plants/:plantId/inventory', inventoryRoutes);
+apiRouter.use('/plants', plantRoutes);
+apiRouter.use('/water-quality', readingRoutes);
+apiRouter.use('/chemicals', chemicalRoutes);
 apiRouter.use('/dashboard', dashboardRoutes);
-apiRouter.use('/calculations', calculationsRoutes);
+apiRouter.use('/calculations', calculationRoutes);

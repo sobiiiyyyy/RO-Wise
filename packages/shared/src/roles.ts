@@ -29,6 +29,12 @@ export const ALL_PERMISSIONS = [
   'reading:create',
   'reading:update',
   'reading:void',
+  // chemicals & inventory
+  'chemical:read',
+  'chemical:manage',
+  'inventory:read',
+  'inventory:transact',
+  'inventory:configure',
   // decision support
   'calculation:run',
   // governance
@@ -47,6 +53,11 @@ export const PLANT_ROLE_PERMISSIONS: Record<PlantRole, readonly Permission[]> = 
     'reading:create',
     'reading:update',
     'reading:void',
+    'chemical:read',
+    'chemical:manage',
+    'inventory:read',
+    'inventory:transact',
+    'inventory:configure',
     'calculation:run',
     'audit:read',
   ],
@@ -55,10 +66,23 @@ export const PLANT_ROLE_PERMISSIONS: Record<PlantRole, readonly Permission[]> = 
     'reading:read',
     'reading:create',
     'reading:update',
+    'chemical:read',
+    'chemical:manage',
+    'inventory:read',
+    'inventory:transact',
     'calculation:run',
   ],
-  operator: ['plant:read', 'reading:read', 'reading:create', 'reading:update', 'calculation:run'],
-  viewer: ['plant:read', 'reading:read'],
+  operator: [
+    'plant:read',
+    'reading:read',
+    'reading:create',
+    'reading:update',
+    'chemical:read',
+    'inventory:read',
+    'inventory:transact',
+    'calculation:run',
+  ],
+  viewer: ['plant:read', 'reading:read', 'chemical:read', 'inventory:read'],
 };
 
 /** Permissions granted by the global role, independent of any plant. */

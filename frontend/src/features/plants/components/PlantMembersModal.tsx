@@ -56,7 +56,7 @@ export function PlantMembersModal({ plant, open, onClose, canManage }: PlantMemb
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-ink-300 px-3 py-1.5 text-xs font-medium dark:border-ink-600"
+          className="rounded-lg border border-brand-200 bg-white px-3 py-1.5 text-xs font-medium text-brand-700 transition hover:bg-brand-50"
         >
           Close
         </button>
@@ -67,12 +67,12 @@ export function PlantMembersModal({ plant, open, onClose, canManage }: PlantMemb
       ) : !members || members.length === 0 ? (
         <EmptyState title="No members yet" description="Add a colleague to give them access." />
       ) : (
-        <ul className="divide-y divide-ink-200 dark:divide-ink-700">
+        <ul className="divide-y divide-ink-100">
           {members.map((member) => (
             <li key={member.userId} className="flex flex-wrap items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">{member.fullName}</p>
-                <p className="truncate text-[11px] text-ink-500 dark:text-ink-400">{member.email}</p>
+                <p className="truncate text-[11px] text-ink-500">{member.email}</p>
               </div>
 
               <Select
@@ -93,7 +93,7 @@ export function PlantMembersModal({ plant, open, onClose, canManage }: PlantMemb
                 <button
                   type="button"
                   onClick={() => void handleRemove(member.userId, member.fullName)}
-                  className="rounded-md px-2 py-1 text-[11px] font-medium text-danger hover:bg-danger/10"
+                  className="rounded-lg px-2 py-1 text-[11px] font-medium text-danger transition hover:bg-danger/10"
                 >
                   Remove
                 </button>

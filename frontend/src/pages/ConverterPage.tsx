@@ -13,6 +13,19 @@ import { ApiError } from '@/lib/errors';
 import { useConvertMutation, useListUnitCategoriesQuery } from '@/features/calculations/api';
 
 /**
+ * Sensible starting pair per quantity — the conversions plant staff actually perform.
+ */
+const DEFAULT_PAIRS: Record<string, [string, string]> = {
+  pressure: ['bar', 'psi'],
+  flow: ['m3/h', 'gpm'],
+  concentration: ['mg/L', 'ppm'],
+  conductivity: ['uS/cm', 'mS/cm'],
+  temperature: ['degC', 'degF'],
+  volume: ['m3', 'L'],
+  mass: ['kg', 'lb'],
+};
+
+/**
  * Unit converter.
  *
  * The conversion itself runs on the server from one shared registry, so the app, the
@@ -35,11 +48,22 @@ export function ConverterPage() {
     [categories, categoryKey]
   );
 
-  // When the category changes, reset the units to that category's first two members.
+  // When the category changes, pick that quantity's common pair (bar→psi, m³/h→gpm …)
+  // and fall back to the first two members if the pair is unavailable. Defaulting to
+  // the first two registry entries opened the converter on "pascal → kilopascal",
+  // which nobody reaches for.
   useEffect(() => {
     if (!category || category.units.length < 2) return;
-    setFrom(category.units[0]!.unit);
-    setTo(category.units[1]!.unit);
+
+    const available = new Set(category.units.map((unit) => unit.unit));
+    const preferred = DEFAULT_PAIRS[category.key];
+    const [nextFrom, nextTo] =
+      preferred && available.has(preferred[0]) && available.has(preferred[1])
+        ? preferred
+        : [category.units[0]!.unit, category.units[1]!.unit];
+
+    setFrom(nextFrom);
+    setTo(nextTo);
     setResult(null);
     setError(null);
   }, [category]);
@@ -79,8 +103,9 @@ export function ConverterPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Calculation engine"
         title="Unit converter"
         description="Convert between the units found on plant gauges, laboratory reports and supplier datasheets."
       />
@@ -90,7 +115,7 @@ export function ConverterPage() {
           <CardHeader
             title="Conversion"
             description="Pressure, flow, concentration, conductivity, temperature, volume and mass"
-            action={<Calculator className="h-4 w-4 text-ink-400" aria-hidden />}
+            icon={<Calculator className="h-4 w-4" aria-hidden />}
           />
 
           <div className="space-y-4">
@@ -143,13 +168,13 @@ export function ConverterPage() {
               />
             </Field>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 border-t border-ink-100 pt-4">
               <Button onClick={() => void run()} loading={converting}>
                 Convert
               </Button>
               <Button variant="secondary" onClick={swap} disabled={from === to}>
                 <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
-                Swap
+                Swap units
               </Button>
             </div>
 
@@ -166,28 +191,31 @@ export function ConverterPage() {
 
           {result ? (
             <div className="space-y-3">
-              <p className="font-mono text-3xl font-semibold text-brand-700 dark:text-brand-300">
-                {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })}
-                <span className="ml-2 text-base font-normal text-ink-500 dark:text-ink-400">
+              <div className="rounded-lg bg-ink-900 px-5 py-5 text-white">
+                <p className="num text-[34px] font-semibold leading-none tracking-tight">
+                  {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })}
+                  <span className="ml-2 text-base font-medium text-ink-400">{result.to}</span>
+                </p>
+                <p className="mt-2 text-xs text-ink-400">
+                  {result.value.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
+                  {result.from} ={' '}
+                  {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
                   {result.to}
-                </span>
-              </p>
-              <p className="text-xs text-ink-500 dark:text-ink-400">
-                {result.value.toLocaleString(undefined, { maximumFractionDigits: 6 })} {result.from} ={' '}
-                {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })} {result.to}
-              </p>
-              <p className="text-[11px] text-ink-500 dark:text-ink-400">
+                </p>
+              </div>
+              <p className="text-[11px] text-ink-500">
                 Quantity: {categories.find((entry) => entry.key === result.category)?.label}
               </p>
             </div>
           ) : (
-            <p className="py-8 text-center text-xs text-ink-500 dark:text-ink-400">
-              Enter a value and press Convert.
-            </p>
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-ink-300 px-4 py-10 text-center">
+              <Calculator className="h-5 w-5 text-ink-400" aria-hidden />
+              <p className="mt-2 text-xs text-ink-500">Enter a value and press Convert.</p>
+            </div>
           )}
 
-          <div className="mt-5 rounded-lg bg-ink-100 p-3 text-[11px] leading-relaxed text-ink-600 dark:bg-ink-800 dark:text-ink-300">
-            <p className="font-medium">Why this matters</p>
+          <div className="mt-5 rounded-lg border border-ink-200 bg-ink-50 p-3.5 text-xs leading-relaxed text-ink-600">
+            <p className="font-semibold text-ink-800">Why this matters</p>
             <p className="mt-1">
               Gauge readings arrive in bar or psi, laboratory results in mg/L or ppm, and vendor
               curves in m³/h or gpm. Converting by hand is where unit mistakes enter an operation —

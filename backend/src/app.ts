@@ -5,10 +5,10 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.ts';
-import { logger } from './lib/logger.ts';
-import { errorHandler } from './middleware/errorHandler.ts';
-import { notFoundHandler } from './middleware/notFound.ts';
-import { requestId } from './middleware/requestId.ts';
+import { logger } from './utils/logger.ts';
+import { errorHandler } from './middlewares/errorHandler.ts';
+import { notFoundHandler } from './middlewares/notFound.ts';
+import { requestId } from './middlewares/requestId.ts';
 import { apiRouter } from './routes/index.ts';
 
 /**

@@ -16,6 +16,7 @@ export const dashboardApi = api.injectEndpoints({
       providesTags: (_result, _error, arg) => [
         { type: 'Reading', id: 'LIST' },
         { type: 'Plant', id: arg.plantId ?? 'LIST' },
+        { type: 'Stock', id: arg.plantId ?? 'LIST' },
       ],
     }),
   }),

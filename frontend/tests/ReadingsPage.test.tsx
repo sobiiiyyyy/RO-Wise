@@ -43,7 +43,7 @@ const READING = {
   status: 'final',
   notes: null,
   voidReason: null,
-  recordedBy: { id: 'u1', fullName: 'Imran Sheikh' },
+  recordedBy: { id: 'u1', fullName: 'Operator User' },
   itemCount: 3,
 };
 
@@ -120,7 +120,7 @@ describe('ReadingsPage', () => {
     // own unique values instead.
     expect(await screen.findByText('Permeate')).toBeInTheDocument();
     expect(screen.getAllByText('Final').length).toBeGreaterThan(0);
-    expect(screen.getByText('Imran Sheikh')).toBeInTheDocument();
+    expect(screen.getByText('Operator User')).toBeInTheDocument();
     expect(screen.getByText('RW-KHI-01')).toBeInTheDocument();
   });
 

@@ -147,10 +147,8 @@ export function PlantFormModal({ open, plant, onClose }: PlantFormModalProps) {
           </Field>
         </div>
 
-        <fieldset className="space-y-4 rounded-xl border border-ink-200 p-4 dark:border-ink-700">
-          <legend className="px-1 text-xs font-medium text-ink-600 dark:text-ink-300">
-            Design envelope
-          </legend>
+        <fieldset className="space-y-4 rounded-lg border border-ink-200 bg-brand-50/20 p-4">
+          <legend className="px-1 text-xs font-semibold text-brand-800">Design envelope</legend>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Capacity (m³/h)" htmlFor="designCapacityM3h" error={errors.designCapacityM3h?.message}>
@@ -167,8 +165,8 @@ export function PlantFormModal({ open, plant, onClose }: PlantFormModalProps) {
           </div>
         </fieldset>
 
-        <fieldset className="space-y-4 rounded-xl border border-ink-200 p-4 dark:border-ink-700">
-          <legend className="px-1 text-xs font-medium text-ink-600 dark:text-ink-300">Train</legend>
+        <fieldset className="space-y-4 rounded-lg border border-ink-200 bg-brand-50/20 p-4">
+          <legend className="px-1 text-xs font-semibold text-brand-800">Train</legend>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Stages" htmlFor="stages" error={errors.stages?.message}>

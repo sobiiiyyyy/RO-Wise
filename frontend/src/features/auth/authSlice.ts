@@ -16,10 +16,15 @@ import { fetchSession } from './session';
 
 export type SessionStatus = 'restoring' | 'authenticated' | 'anonymous';
 
+/** `expired`: the server refused the session; `idle`: inactivity timeout; `everywhere`: signed out on all devices. */
+export type SessionEndReason = 'expired' | 'idle' | 'everywhere';
+
 export interface AuthState {
   accessToken: string | null;
   user: AuthUser | null;
   status: SessionStatus;
+  /** Why the last session ended, so the sign-in page can explain it. */
+  endedReason?: SessionEndReason | null;
 }
 
 const initialState: AuthState = {
@@ -39,6 +44,7 @@ const authSlice = createSlice({
       state.accessToken = action.payload.accessToken;
       state.user = action.payload.user;
       state.status = 'authenticated';
+      state.endedReason = null;
     },
     userUpdated(state, action: PayloadAction<AuthUser>) {
       state.user = action.payload;
@@ -47,11 +53,13 @@ const authSlice = createSlice({
       state.accessToken = null;
       state.user = null;
       state.status = 'anonymous';
+      state.endedReason = 'expired';
     },
-    signedOut(state) {
+    signedOut(state, action: PayloadAction<SessionEndReason | undefined>) {
       state.accessToken = null;
       state.user = null;
       state.status = 'anonymous';
+      state.endedReason = action.payload ?? null;
     },
   },
   extraReducers: (builder) => {

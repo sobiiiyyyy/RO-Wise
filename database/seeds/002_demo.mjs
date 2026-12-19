@@ -19,11 +19,11 @@ function createRandom(seed) {
 }
 
 const USERS = [
-  { email: 'admin@ro-wise.local', name: 'Ayesha Khan', role: 'super_admin' },
-  { email: 'manager@ro-wise.local', name: 'Bilal Ahmed', role: 'user' },
-  { email: 'engineer@ro-wise.local', name: 'Sana Malik', role: 'user' },
-  { email: 'operator@ro-wise.local', name: 'Imran Sheikh', role: 'user' },
-  { email: 'viewer@ro-wise.local', name: 'Nadia Iqbal', role: 'user' },
+  { email: 'admin@ro-wise.local', name: 'Admin User', role: 'super_admin' },
+  { email: 'manager@ro-wise.local', name: 'Manager User', role: 'user' },
+  { email: 'engineer@ro-wise.local', name: 'Engineer User', role: 'user' },
+  { email: 'operator@ro-wise.local', name: 'Operator User', role: 'user' },
+  { email: 'viewer@ro-wise.local', name: 'Viewer User', role: 'user' },
 ];
 
 const PLANTS = [
@@ -102,7 +102,7 @@ export async function seedDemo(client, { password = DEFAULT_PASSWORD } = {}) {
     await client.query(
       `INSERT INTO users (email, password_hash, full_name, global_role)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (email) DO NOTHING`,
+       ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name`,
       [user.email, passwordHash, user.name, user.role]
     );
   }
@@ -140,6 +140,59 @@ export async function seedDemo(client, { password = DEFAULT_PASSWORD } = {}) {
          ON CONFLICT (plant_id, user_id) DO NOTHING`,
         [plantId, userIds.get(email), role]
       );
+    }
+  }
+
+  // ── chemical inventory ───────────────────────────────────────────────────
+  // Each plant stocks four chemicals with a delivery and ~30 days of consumption,
+  // one of them deliberately under its reorder level so the dashboard has a warning.
+  const ledger = await client.query('SELECT count(*)::int AS count FROM inventory_transactions');
+  if (ledger.rows[0].count === 0) {
+    const chemicalIds = new Map(
+      (await client.query('SELECT id, code FROM chemicals')).rows.map((row) => [row.code, row.id])
+    );
+    const STOCK = [
+      { code: 'AS-PBTC', unit: 'kg', reorder: 100, receipt: 500, daily: 9.5 },
+      { code: 'SBS-38', unit: 'kg', reorder: 80, receipt: 300, daily: 6.2 },
+      { code: 'HCL-33', unit: 'L', reorder: 200, receipt: 250, daily: 7.8 },
+      { code: 'NAOCL-12', unit: 'L', reorder: 50, receipt: 200, daily: 3.1 },
+    ];
+
+    for (const plant of PLANTS) {
+      const plantId = (await client.query('SELECT id FROM plants WHERE code = $1', [plant.code])).rows[0].id;
+      const recordedBy = userIds.get(plant.members[0][0]);
+
+      for (const item of STOCK) {
+        const chemicalId = chemicalIds.get(item.code);
+        if (!chemicalId) continue;
+        await client.query(
+          `INSERT INTO plant_chemicals (plant_id, chemical_id, unit, reorder_level)
+           VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+          [plantId, chemicalId, item.unit, item.reorder]
+        );
+
+        const receivedAt = new Date();
+        receivedAt.setDate(receivedAt.getDate() - 30);
+        await client.query(
+          `INSERT INTO inventory_transactions
+             (plant_id, chemical_id, type, quantity, occurred_at, batch_number, supplier, unit_cost, recorded_by)
+           VALUES ($1, $2, 'receipt', $3, $4, $5, 'Karachi Chemicals Co.', 2.5, $6)`,
+          [plantId, chemicalId, item.receipt, receivedAt, `B-${item.code}-001`, recordedBy]
+        );
+
+        for (let day = 29; day >= 1; day -= 1) {
+          const usedAt = new Date();
+          usedAt.setDate(usedAt.getDate() - day);
+          usedAt.setHours(18, 0, 0, 0);
+          const used = round(item.daily * (0.85 + random() * 0.3), 2);
+          await client.query(
+            `INSERT INTO inventory_transactions
+               (plant_id, chemical_id, type, quantity, occurred_at, notes, recorded_by)
+             VALUES ($1, $2, 'consumption', $3, $4, 'Daily dosing log', $5)`,
+            [plantId, chemicalId, -used, usedAt, recordedBy]
+          );
+        }
+      }
     }
   }
 

@@ -206,9 +206,9 @@ export function ReadingFormModal({ open, plants, defaultPlantId, onClose }: Read
           </Field>
         </div>
 
-        <section className="space-y-2 rounded-xl border border-ink-200 p-4 dark:border-ink-700">
+        <section className="space-y-2 rounded-lg border border-ink-200 bg-brand-50/20 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-medium text-ink-700 dark:text-ink-300">Measurements</h3>
+            <h3 className="text-xs font-semibold text-brand-800">Measurements</h3>
             <Select
               aria-label="Add a parameter"
               className="h-8 w-56 text-xs"
@@ -231,11 +231,11 @@ export function ReadingFormModal({ open, plants, defaultPlantId, onClose }: Read
           </div>
 
           {rows.length === 0 ? (
-            <p className="py-6 text-center text-xs text-ink-500 dark:text-ink-400">
+            <p className="py-6 text-center text-xs text-ink-500">
               No parameters added yet. Pick one above to start recording.
             </p>
           ) : (
-            <ul className="divide-y divide-ink-200 dark:divide-ink-700">
+            <ul className="divide-y divide-ink-100">
               {rows.map((row) => {
                 const parameter = parameterById.get(row.parameterId);
                 const numeric = row.value.trim() === '' ? null : Number(row.value);
@@ -249,7 +249,7 @@ export function ReadingFormModal({ open, plants, defaultPlantId, onClose }: Read
                   <li key={row.key} className="flex flex-wrap items-center gap-3 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium">{parameter?.name}</p>
-                      <p className="text-[11px] text-ink-500 dark:text-ink-400">
+                      <p className="text-[11px] text-ink-500">
                         {parameter?.canonicalUnit}
                         {parameter && parameter.minAllowed !== null && parameter.maxAllowed !== null
                           ? ` · plausible ${parameter.minAllowed}–${parameter.maxAllowed}`
@@ -267,7 +267,7 @@ export function ReadingFormModal({ open, plants, defaultPlantId, onClose }: Read
                         value={row.value}
                         onChange={(event) => updateValue(row.key, event.target.value)}
                       />
-                      <span className="w-14 text-[11px] text-ink-500 dark:text-ink-400">
+                      <span className="w-14 text-[11px] text-ink-500">
                         {parameter?.canonicalUnit}
                       </span>
                       <button
@@ -286,7 +286,7 @@ export function ReadingFormModal({ open, plants, defaultPlantId, onClose }: Read
           )}
 
           {rows.length > 0 ? (
-            <p className="pt-2 text-[11px] text-ink-500 dark:text-ink-400">
+            <p className="pt-2 text-[11px] text-ink-500">
               <Plus className="mr-1 inline h-3 w-3" aria-hidden />
               {rows.length} parameter{rows.length === 1 ? '' : 's'} recorded
             </p>

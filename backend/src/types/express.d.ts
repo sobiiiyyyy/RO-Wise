@@ -1,4 +1,4 @@
-import type { Principal } from '../modules/auth/auth.service.ts';
+import type { Principal } from '../models/user.model.ts';
 
 /**
  * Express request augmentation.

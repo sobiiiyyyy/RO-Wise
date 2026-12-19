@@ -7,17 +7,15 @@ type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600 disabled:bg-brand-600/50',
-  secondary:
-    'bg-white text-ink-800 ring-1 ring-ink-300 hover:bg-ink-50 dark:bg-ink-800 dark:text-ink-100 dark:ring-ink-600 dark:hover:bg-ink-700',
-  ghost:
-    'text-ink-600 hover:bg-ink-200/60 dark:text-ink-300 dark:hover:bg-ink-700/60',
-  danger: 'bg-danger text-white hover:bg-danger/90',
+    'bg-brand-600 text-white shadow-sm shadow-brand-900/10 hover:bg-brand-700 focus-visible:outline-brand-500 disabled:bg-brand-600/60',
+  secondary: 'bg-white text-ink-800 ring-1 ring-inset ring-ink-200 shadow-soft hover:bg-ink-50 hover:ring-ink-300',
+  ghost: 'text-ink-600 hover:bg-ink-100 hover:text-ink-900',
+  danger: 'bg-danger text-white shadow-sm hover:bg-danger/90',
 };
 
 const SIZES: Record<Size, string> = {
   sm: 'h-8 px-3 text-xs',
-  md: 'h-10 px-4 text-sm',
+  md: 'h-9 px-4 text-sm',
 };
 
 interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {
@@ -39,7 +37,7 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors duration-150',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         'disabled:cursor-not-allowed disabled:opacity-60',
         VARIANTS[variant],

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { loginSchema, type LoginInput } from '@ro-wise/shared';
 import { useLoginMutation } from '@/features/auth/api';
 import { useAppDispatch } from '@/app/hooks';
@@ -35,7 +35,11 @@ export function LoginForm() {
     defaultValues: { email: '', password: '' },
   });
 
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
+  const routeState = location.state as
+    | { from?: string; notice?: string; noticeTitle?: string; noticeTone?: 'success' | 'info' | 'warning' }
+    | null;
+  const redirectTo = routeState?.from ?? '/';
+  const notice = routeState?.notice;
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -44,7 +48,7 @@ export function LoginForm() {
       dispatch(
         credentialsReceived({ accessToken: session.accessToken, user: session.user })
       );
-      navigate(redirectTo, { replace: true });
+      navigate(session.user.mustChangePassword ? '/change-password' : redirectTo, { replace: true });
     } catch (error) {
       setFormError(ApiError.from(error).message);
     }
@@ -52,6 +56,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
+      {notice && !formError ? (
+        <Alert tone={routeState?.noticeTone ?? 'success'} title={routeState?.noticeTitle ?? 'Password updated'}>
+          {notice}
+        </Alert>
+      ) : null}
       {formError ? (
         <Alert tone="danger" title="Sign-in failed">
           {formError}
@@ -80,6 +89,12 @@ export function LoginForm() {
           {...register('password')}
         />
       </Field>
+
+      <div className="-mt-1 flex justify-end">
+        <Link to="/forgot-password" className="text-xs font-medium text-brand-700 hover:text-brand-800 hover:underline">
+          Forgot password?
+        </Link>
+      </div>
 
       <Button type="submit" className="w-full" loading={isLoading || isSubmitting}>
         Sign in

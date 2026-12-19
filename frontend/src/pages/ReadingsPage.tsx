@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Eye, Plus } from 'lucide-react';
 import {
   READING_STATUS_LABELS,
   SAMPLE_POINT_LABELS,
@@ -20,6 +20,8 @@ import { useListPlantsQuery } from '@/features/plants/api';
 import { useListReadingsQuery } from '@/features/water-quality/api';
 import { ReadingFormModal } from '@/features/water-quality/components/ReadingFormModal';
 import { ReadingDetailModal } from '@/features/water-quality/components/ReadingDetailModal';
+import { Pagination } from '@/components/ui/Pagination';
+import { formatDateTime } from '@/lib/format';
 
 const STATUS_TONE = {
   draft: 'warning',
@@ -32,13 +34,18 @@ export function ReadingsPage() {
   const [plantId, setPlantId] = useState('');
   const [samplePoint, setSamplePoint] = useState<'' | SamplePoint>('');
   const [status, setStatus] = useState<'' | ReadingStatus>('');
+  const [page, setPage] = useState(1);
+
+  // Any filter change starts again from the first page.
+  useEffect(() => setPage(1), [plantId, samplePoint, status]);
 
   const { data: plantsData } = useListPlantsQuery({ pageSize: 50 });
   const { data, isLoading, isError, refetch } = useListReadingsQuery({
     plantId: plantId || undefined,
     samplePoint: samplePoint || undefined,
     status: status || undefined,
-    pageSize: 50,
+    page,
+    pageSize: 25,
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -49,10 +56,11 @@ export function ReadingsPage() {
   const readings = data?.items ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Laboratory register"
         title="Water quality"
-        description="Laboratory readings by plant and sample point. A final reading is immutable."
+        description="Laboratory readings by plant and sample point. A final reading is immutable — corrections are a void plus a new reading."
         actions={
           canCreate ? (
             <Button onClick={() => setFormOpen(true)} disabled={plants.length === 0}>
@@ -63,49 +71,56 @@ export function ReadingsPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          aria-label="Filter by plant"
-          className="h-9 w-56 text-xs"
-          value={plantId}
-          onChange={(event) => setPlantId(event.target.value)}
-        >
-          <option value="">All plants</option>
-          {plants.map((plant) => (
-            <option key={plant.id} value={plant.id}>
-              {plant.name}
-            </option>
-          ))}
-        </Select>
+      {/* Widths live on wrappers: the Select primitive is w-full. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-white p-2 shadow-soft">
+        <div className="w-56">
+          <Select
+            aria-label="Filter by plant"
+            className="text-[13px]"
+            value={plantId}
+            onChange={(event) => setPlantId(event.target.value)}
+          >
+            <option value="">All plants</option>
+            {plants.map((plant) => (
+              <option key={plant.id} value={plant.id}>
+                {plant.name}
+              </option>
+            ))}
+          </Select>
+        </div>
 
-        <Select
-          aria-label="Filter by sample point"
-          className="h-9 w-48 text-xs"
-          value={samplePoint}
-          onChange={(event) => setSamplePoint(event.target.value as '' | SamplePoint)}
-        >
-          <option value="">All sample points</option>
-          {SAMPLE_POINTS.map((point) => (
-            <option key={point} value={point}>
-              {SAMPLE_POINT_LABELS[point]}
-            </option>
-          ))}
-        </Select>
+        <div className="w-48">
+          <Select
+            aria-label="Filter by sample point"
+            className="text-[13px]"
+            value={samplePoint}
+            onChange={(event) => setSamplePoint(event.target.value as '' | SamplePoint)}
+          >
+            <option value="">All sample points</option>
+            {SAMPLE_POINTS.map((point) => (
+              <option key={point} value={point}>
+                {SAMPLE_POINT_LABELS[point]}
+              </option>
+            ))}
+          </Select>
+        </div>
 
-        <Select
-          aria-label="Filter by status"
-          className="h-9 w-40 text-xs"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as '' | ReadingStatus)}
-        >
-          <option value="">All statuses</option>
-          <option value="draft">Draft</option>
-          <option value="final">Final</option>
-          <option value="void">Voided</option>
-        </Select>
+        <div className="w-40">
+          <Select
+            aria-label="Filter by status"
+            className="text-[13px]"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as '' | ReadingStatus)}
+          >
+            <option value="">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="final">Final</option>
+            <option value="void">Voided</option>
+          </Select>
+        </div>
 
         {data ? (
-          <span className="text-xs text-ink-500 dark:text-ink-400">
+          <span className="num ml-auto pr-2 text-xs text-ink-500">
             {data.meta.total} record{data.meta.total === 1 ? '' : 's'}
           </span>
         ) : null}
@@ -138,53 +153,52 @@ export function ReadingsPage() {
           }
         />
       ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-ink-200 text-[11px] uppercase tracking-wider text-ink-500 dark:border-ink-700 dark:text-ink-400">
-                <th className="px-4 py-3 font-medium">Sampled</th>
-                <th className="px-4 py-3 font-medium">Plant</th>
-                <th className="px-4 py-3 font-medium">Point</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Params</th>
-                <th className="px-4 py-3 font-medium">Recorded by</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-200/80 dark:divide-ink-700/70">
-              {readings.map((reading) => (
-                <tr key={reading.id} className="hover:bg-ink-50/60 dark:hover:bg-ink-700/30">
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {new Date(reading.sampledAt).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="text-xs">{reading.plantName}</p>
-                    <p className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
-                      {reading.plantCode}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 text-xs">{SAMPLE_POINT_LABELS[reading.samplePoint]}</td>
-                  <td className="px-4 py-3">
-                    <StatusPill
-                      label={READING_STATUS_LABELS[reading.status]}
-                      tone={STATUS_TONE[reading.status]}
-                    />
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">{reading.itemCount}</td>
-                  <td className="px-4 py-3 text-xs">{reading.recordedBy.fullName}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setDetailId(reading.id)}
-                      className="rounded-md px-2 py-1 text-[11px] font-medium text-brand-700 hover:bg-brand-600/10 dark:text-brand-300"
-                    >
-                      View
-                    </button>
-                  </td>
+        <Card flush className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[820px]">
+              <thead>
+                <tr>
+                  <th>Sampled</th>
+                  <th>Plant</th>
+                  <th>Sample point</th>
+                  <th>Status</th>
+                  <th className="text-right">Params</th>
+                  <th>Recorded by</th>
+                  <th className="text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {readings.map((reading) => (
+                  <tr key={reading.id}>
+                    <td className="num whitespace-nowrap text-[13px] text-ink-700">{formatDateTime(reading.sampledAt)}</td>
+                    <td>
+                      <p className="text-[13px] font-medium text-ink-900">{reading.plantName}</p>
+                      <p className="text-[11px] text-ink-500">{reading.plantCode}</p>
+                    </td>
+                    <td className="text-[13px] text-ink-700">{SAMPLE_POINT_LABELS[reading.samplePoint]}</td>
+                    <td>
+                      <StatusPill label={READING_STATUS_LABELS[reading.status]} tone={STATUS_TONE[reading.status]} />
+                    </td>
+                    <td className="num text-right text-[13px] text-ink-700">{reading.itemCount}</td>
+                    <td className="text-[13px] text-ink-700">{reading.recordedBy.fullName}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => setDetailId(reading.id)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50"
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden />
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data ? <Pagination meta={data.meta} onPage={setPage} noun="readings" /> : null}
         </Card>
       )}
 

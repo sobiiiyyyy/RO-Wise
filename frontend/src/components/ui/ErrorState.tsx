@@ -12,17 +12,17 @@ export function ErrorState({
   onRetry,
 }: ErrorStateProps) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-danger/30 bg-danger/5 p-4">
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-danger/20 bg-danger/5 p-4">
       <div className="flex items-center gap-2 text-danger">
         <AlertTriangle className="h-4 w-4" aria-hidden />
         <span className="text-sm font-semibold">{title}</span>
       </div>
-      <p className="text-xs text-ink-600 dark:text-ink-300">{message}</p>
+      <p className="text-xs text-ink-600">{message}</p>
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 ring-1 ring-ink-300 transition hover:bg-ink-50 dark:bg-ink-800 dark:text-ink-200 dark:ring-ink-600"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50"
         >
           <RefreshCw className="h-3 w-3" aria-hidden />
           Retry

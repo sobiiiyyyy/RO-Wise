@@ -1,10 +1,15 @@
-# FYP-I mid-semester — evidence pack
+# FYP-I — evidence pack (mid-semester + FYP-I final scope)
 
 Maps every capability claimed in the proposal (§11.1 "FYP-I Features") to something a reviewer can
 inspect or run. Nothing here is asserted without an artefact behind it.
 
-**Build state:** `npm run verify` green — 168 tests (135 backend, 33 frontend), typecheck, lint,
-secret scan and production build.
+**Build state:** `npm run verify` green — 200 tests (161 backend, 39 frontend), typecheck, lint,
+secret scan and production build. `db:verify` 28/28.
+
+> **Update (Nov 2026):** every proposal §11.1 item is now delivered. The two gaps recorded at
+> mid-semester — chemical master data / inventory and the dosing + RO calculation engine — were
+> built (phases F1–F3), and the backend was restructured into explicit layer folders
+> (`docs/ARCHITECTURE.md`).
 
 ---
 
@@ -16,18 +21,19 @@ secret scan and production build.
 | 2 | System requirements and use-case definition | ✅ | this plan, `docs/PLAN_FYP1_MID.md` §2, §6, §7 |
 | 3 | UI/UX wireframes and system architecture | ✅ | `docs/PLAN_FYP1_MID.md` §3, running application |
 | 4 | Database design and PostgreSQL setup | ✅ | 6 migrations, 10 tables, pgvector extension, `database/ERD.md`, `npm run db:verify` (22 checks) |
-| 5 | Authentication, user roles and permissions | ✅ | 6 auth endpoints, Argon2id, rotating refresh, `backend/tests/auth.test.ts` (20), `rbac.test.ts` (7) |
+| 5 | Authentication, user roles and permissions | ✅ | **+ staff administration**: super admin creates accounts, credentials e-mailed over SMTP, forced password change at first sign-in, 72 h expiry, `users.test.ts` (10), `UsersPage.test.tsx` (4). Previously: 6 auth endpoints, Argon2id, rotating refresh, `backend/tests/auth.test.ts` (20), `rbac.test.ts` (7) |
 | 6 | RO plant and configuration management | ✅ | plant CRUD + membership, `plants.test.ts` (21), `PlantsPage.test.tsx` (6) |
 | 7 | Water-quality data entry and history | ✅ | reading entry/history/filters/void, `readings.test.ts` (18), `ReadingsPage.test.tsx` (5) |
-| 8 | Chemical master data and basic inventory | ⏭ **FYP-I final** | planned phase F1 — see §5 |
+| 8 | Chemical master data and basic inventory | ✅ | migration 0007 (3 tables, ledger sign CHECK), `/chemicals`, `/plants/:id/inventory`, `chemicals.test.ts` (16), `ChemicalsPage.test.tsx` (3), **Chemicals & stock** page |
 | 9 | Core unit-conversion service | ✅ | 30 units / 7 categories, `units.test.ts` (34), `calculations.test.ts` (9), `ConverterPage.test.tsx` (5) |
-| 10 | Initial validated dosing and RO calculation engine | ◐ **partial by design** | conversion core shipped; dosing/recovery deferred with reasons (`docs/CALC_SPEC.md` §6) |
-| 11 | Initial dashboard and API integration | ✅ | `/dashboard/summary`, `dashboard.test.ts` (7), `DashboardPage.test.tsx` (5) |
+| 10 | Initial validated dosing and RO calculation engine | ✅ | recovery, rejection/passage, CF, concentrate TDS, ΔP, TMP, flux, dosing → pump L/h, kg/day, days of stock; `ro-calculations.test.ts` (10 hand-worked cases), `CalculatorsPage.test.tsx` (3), formulas + sources in `docs/CALC_SPEC.md` §6 |
+| 11 | Initial dashboard and API integration | ✅ | `/dashboard/summary` (now with observed salt rejection + stock alerts), `dashboard.test.ts` (7), `DashboardPage.test.tsx` (5) |
 | 12 | Initial testing and documentation | ✅ | this document, `docs/API.md`, `docs/TESTING.md`, `docs/DEMO_SCRIPT.md` |
 
-**Honest gap:** item 8 (chemicals/inventory) and the dosing half of item 10 are not built. Both were
-planned as FYP-I final phases F1–F3 in §13 of the plan, because the proposal's own schedule places the
-calculation engine in weeks 10–15 — after the mid-point. Table 10 in the plan states this.
+**Remaining honest limits (FYP-II by the proposal's own split):** net driving pressure and
+normalised performance, per-reading flow/pressure capture, consumption-vs-baseline, cost/waste
+analysis, alerts, membrane/CIP, reports and the AI assistant. Items 1–3 are documentation
+deliverables whose evidence is the docs folder, not code.
 
 ---
 
@@ -92,9 +98,9 @@ development and truncated the development data.
 
 | Deferred | Reason | Phase |
 |---|---|---|
-| Chemical master data and inventory | Not needed to demonstrate the operational core; scheduled after the mid-point by the proposal's own schedule | FYP-I final F1 |
-| Dosing calculation engine | Encodes chemical strength, density, purity and manufacturer limits. Shipping unvalidated dosing numbers is a safety risk and proposal risk R1 | FYP-I final F2 |
-| Recovery %, salt rejection %, ΔP | Requires per-reading flow and per-stage pressure that the schema does not yet capture | FYP-I final F3 |
+| ~~Chemical master data and inventory~~ | **Delivered** | F1 ✅ |
+| ~~Dosing calculation engine~~ | **Delivered** — engineer supplies the dose; engine converts and warns outside the supplier range | F2 ✅ |
+| ~~Recovery %, salt rejection %, ΔP~~ | **Delivered** as a calculator; per-reading flow capture moves to FYP-II | F3 ✅ |
 | Monitoring analytics, alerts, health score | Depend on the calculation outputs above | FYP-II S1–S2 |
 | Membrane/CIP, cost and waste, PDF/Excel reports | Independent modules with their own data | FYP-II S3–S5 |
 | AI/RAG assistant | FYP-II S6; the model is an open decision recorded in `TOOLCHAIN.md §6.1` | FYP-II S6 |
@@ -103,9 +109,9 @@ development and truncated the development data.
 
 ## 6. Known limitations a reviewer may probe
 
-1. **No per-reading flow or pressure.** Recovery and rejection can be observed in the dashboard from
-   TDS values, but the system cannot yet *calculate* recovery from flow, because flow is not captured
-   per reading. This is the first schema change in phase F3.
+1. **No per-reading flow or pressure.** The RO calculator takes flows and pressures as inputs and the
+   dashboard shows observed rejection from TDS, but readings do not yet store flow, so recovery is not
+   trended automatically. First schema change of FYP-II.
 2. **Units are per reading, not converted on entry.** A reading records the unit the analyst used; the
    conversion service exists but is not yet applied to stored measurements.
 3. **Add-member UI takes a user id** rather than a searchable picker — the picker needs the

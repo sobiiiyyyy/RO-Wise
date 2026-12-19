@@ -83,7 +83,7 @@ const SUMMARY = {
       status: 'final',
       notes: null,
       voidReason: null,
-      recordedBy: { id: 'u1', fullName: 'Imran Sheikh' },
+      recordedBy: { id: 'u1', fullName: 'Operator User' },
       itemCount: 17,
     },
   ],
@@ -131,7 +131,7 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />, { preloaded: managerState });
 
     // "Permeate" legitimately appears twice: latest-by-point and recent readings.
-    expect(await screen.findByText(/TDS 30/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/TDS 30/)).toBeInTheDocument();
     expect(screen.getAllByText('Permeate').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('final').length).toBeGreaterThan(0);
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { InventorySummary } from './chemicals.ts';
 import type { ReadingSummary, SamplePoint } from './water-quality.ts';
 
 /**
@@ -70,6 +71,19 @@ export interface TrendSeries {
   points: TrendPoint[];
 }
 
+/**
+ * Observed membrane performance from the latest final/draft feed and permeate TDS.
+ * Recovery needs flows, which readings do not yet carry, so only rejection is shown.
+ */
+export interface DashboardPerformance {
+  feedTdsMgL: number;
+  permeateTdsMgL: number;
+  saltRejectionPct: number;
+  saltPassagePct: number;
+  feedSampledAt: string;
+  permeateSampledAt: string;
+}
+
 export interface DashboardSummary {
   plant: DashboardPlant | null;
   windowDays: number;
@@ -78,6 +92,10 @@ export interface DashboardSummary {
   latestByPoint: LatestReadingByPoint[];
   trends: TrendSeries[];
   recentReadings: ReadingSummary[];
+  /** Null when either feed or permeate TDS is missing. */
+  performance?: DashboardPerformance | null;
+  /** Chemical stock position for the selected plant. */
+  inventory?: InventorySummary;
 }
 
 /**

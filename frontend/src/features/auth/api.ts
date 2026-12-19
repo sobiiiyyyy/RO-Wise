@@ -1,4 +1,13 @@
-import type { ApiSuccessBody, LoginInput, LoginResponse } from '@ro-wise/shared';
+import type {
+  ApiSuccessBody,
+  ForgotPasswordInput,
+  ForgotPasswordResponse,
+  LoginInput,
+  LoginResponse,
+  ResetPasswordInput,
+  VerifyResetCodeInput,
+  VerifyResetCodeResponse,
+} from '@ro-wise/shared';
 import { api } from '@/app/api';
 import type { AuthUser } from '@ro-wise/shared';
 
@@ -36,6 +45,27 @@ export const authApi = api.injectEndpoints({
       ) => response.data,
     }),
 
+    logoutAll: build.mutation<{ loggedOut: boolean; revokedSessions: number }, void>({
+      query: () => ({ url: '/auth/logout-all', method: 'POST' }),
+      transformResponse: (response: ApiSuccessBody<{ loggedOut: boolean; revokedSessions: number }>) => response.data,
+      invalidatesTags: ['Auth', 'User', 'Plant', 'Reading'],
+    }),
+
+    forgotPassword: build.mutation<ForgotPasswordResponse, ForgotPasswordInput>({
+      query: (body) => ({ url: '/auth/forgot-password', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<ForgotPasswordResponse>) => response.data,
+    }),
+
+    verifyResetCode: build.mutation<VerifyResetCodeResponse, VerifyResetCodeInput>({
+      query: (body) => ({ url: '/auth/forgot-password/verify', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<VerifyResetCodeResponse>) => response.data,
+    }),
+
+    resetPassword: build.mutation<{ reset: boolean }, ResetPasswordInput>({
+      query: (body) => ({ url: '/auth/reset-password', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<{ reset: boolean }>) => response.data,
+    }),
+
     me: build.query<AuthUser, void>({
       query: () => '/auth/me',
       transformResponse: (response: ApiSuccessBody<AuthUser>) => response.data,
@@ -48,5 +78,9 @@ export const {
   useLoginMutation,
   useLogoutMutation,
   useChangePasswordMutation,
+  useLogoutAllMutation,
+  useForgotPasswordMutation,
+  useVerifyResetCodeMutation,
+  useResetPasswordMutation,
   useMeQuery,
 } = authApi;

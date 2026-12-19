@@ -44,3 +44,18 @@ INSERT INTO app_settings (key, value, description) VALUES
 ON CONFLICT (key) DO UPDATE SET
   value       = EXCLUDED.value,
   description = EXCLUDED.description;
+
+-- Chemical master data: representative RO products. Strength and density are typical
+-- supplier values for demonstration; confirm against the actual product data sheet.
+INSERT INTO chemicals
+  (code, name, category, manufacturer, product_strength_pct, density_kg_l, dose_min_mg_l, dose_max_mg_l, hazard_class)
+VALUES
+  ('AS-PBTC',  'Phosphonate antiscalant (PBTC-based)', 'antiscalant',  'Generic', 50,   1.27, 2,   5,   'Corrosive (8)'),
+  ('SBS-38',   'Sodium bisulfite solution 38 %',       'dechlorinator','Generic', 38,   1.36, 1,   6,   'Irritant'),
+  ('HCL-33',   'Hydrochloric acid 33 %',               'acid',         'Generic', 33,   1.16, 5,  60,   'Corrosive (8)'),
+  ('H2SO4-98', 'Sulfuric acid 98 %',                   'acid',         'Generic', 98,   1.84, 5,  60,   'Corrosive (8)'),
+  ('NAOH-50',  'Sodium hydroxide 50 %',                'alkali',       'Generic', 50,   1.52, 1,  20,   'Corrosive (8)'),
+  ('NAOCL-12', 'Sodium hypochlorite 12 %',             'biocide',      'Generic', 12,   1.20, 0.5, 5,   'Corrosive (8)'),
+  ('FECL3-40', 'Ferric chloride 40 %',                 'coagulant',    'Generic', 40,   1.42, 2,  20,   'Corrosive (8)'),
+  ('CIT-ACID', 'Citric acid (CIP, low-pH clean)',      'cleaning',     'Generic', 99.5, 1.00, NULL, NULL, 'Irritant')
+ON CONFLICT (code) DO NOTHING;

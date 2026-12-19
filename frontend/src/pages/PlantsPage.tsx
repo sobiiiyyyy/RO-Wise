@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Search, Users } from 'lucide-react';
+import { Factory, Pencil, Plus, Search, Users } from 'lucide-react';
 import {
   FEED_SOURCE_LABELS,
   PLANT_STATUS_LABELS,
@@ -51,8 +51,9 @@ export function PlantsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Configuration"
         title="Plants"
         description="Every water-quality record belongs to a plant, and visibility follows membership."
         actions={
@@ -80,7 +81,7 @@ export function PlantsPage() {
           />
         </div>
         {data ? (
-          <span className="text-xs text-ink-500 dark:text-ink-400">
+          <span className="num text-xs text-ink-500">
             {data.meta.total} plant{data.meta.total === 1 ? '' : 's'}
           </span>
         ) : null}
@@ -114,72 +115,86 @@ export function PlantsPage() {
           }
         />
       ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-ink-200 text-[11px] uppercase tracking-wider text-ink-500 dark:border-ink-700 dark:text-ink-400">
-                <th className="px-4 py-3 font-medium">Plant</th>
-                <th className="px-4 py-3 font-medium">Feed</th>
-                <th className="px-4 py-3 font-medium">Capacity</th>
-                <th className="px-4 py-3 font-medium">Recovery</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Your role</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-200/80 dark:divide-ink-700/70">
-              {plants.map((plant) => (
-                <tr key={plant.id} className="hover:bg-ink-50/60 dark:hover:bg-ink-700/30">
-                  <td className="px-4 py-3">
-                    <p className="text-xs font-medium">{plant.name}</p>
-                    <p className="font-mono text-[11px] text-ink-500 dark:text-ink-400">
-                      {plant.code}
-                      {plant.location ? ` · ${plant.location}` : ''}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-ink-600 dark:text-ink-300">
-                    {FEED_SOURCE_LABELS[plant.feedSource]}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {plant.designCapacityM3h !== null ? `${plant.designCapacityM3h} m³/h` : '—'}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {plant.designRecoveryPct !== null ? `${plant.designRecoveryPct}%` : '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill
-                      label={PLANT_STATUS_LABELS[plant.status]}
-                      tone={STATUS_TONE[plant.status]}
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-xs text-ink-600 dark:text-ink-300">
-                    {plant.myRole ? PLANT_ROLE_LABELS[plant.myRole] : 'Admin (all plants)'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setMembersFor(plant)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-ink-600 hover:bg-ink-200/60 dark:text-ink-300 dark:hover:bg-ink-700/60"
-                      >
-                        <Users className="h-3 w-3" aria-hidden />
-                        {plant.memberCount}
-                      </button>
-                      {canEdit ? (
+        <Card flush className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[820px]">
+              <thead>
+                <tr>
+                  <th>Plant</th>
+                  <th>Feed source</th>
+                  <th className="text-right">Capacity</th>
+                  <th className="text-right">Design recovery</th>
+                  <th>Configuration</th>
+                  <th>Status</th>
+                  <th>Your role</th>
+                  <th className="text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {plants.map((plant) => (
+                  <tr key={plant.id}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-600">
+                          <Factory className="h-4 w-4" aria-hidden />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-ink-900">{plant.name}</p>
+                          <p className="text-[11px] text-ink-500">
+                            {plant.code}
+                            {plant.location ? ` · ${plant.location}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="text-[13px] text-ink-700">{FEED_SOURCE_LABELS[plant.feedSource]}</td>
+                    <td className="num text-right text-[13px] text-ink-700">
+                      {plant.designCapacityM3h !== null ? `${plant.designCapacityM3h} m³/h` : '—'}
+                    </td>
+                    <td className="num text-right text-[13px] text-ink-700">
+                      {plant.designRecoveryPct !== null ? `${plant.designRecoveryPct}%` : '—'}
+                    </td>
+                    <td className="text-[12px] text-ink-500">
+                      {plant.stages ? `${plant.stages}-stage` : '—'}
+                      {plant.vesselsTotal ? ` · ${plant.vesselsTotal} vessels` : ''}
+                      {plant.membraneModel ? ` · ${plant.membraneModel}` : ''}
+                    </td>
+                    <td>
+                      <StatusPill label={PLANT_STATUS_LABELS[plant.status]} tone={STATUS_TONE[plant.status]} />
+                    </td>
+                    <td className="text-[13px] text-ink-700">
+                      {plant.myRole ? PLANT_ROLE_LABELS[plant.myRole] : 'Admin (all plants)'}
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
                         <button
                           type="button"
-                          onClick={() => openEdit(plant)}
-                          className="rounded-md px-2 py-1 text-[11px] font-medium text-brand-700 hover:bg-brand-600/10 dark:text-brand-300"
+                          onClick={() => setMembersFor(plant)}
+                          title="Members"
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-900"
                         >
-                          Edit
+                          <Users className="h-3.5 w-3.5" aria-hidden />
+                          {plant.memberCount}
                         </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(plant)}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden />
+                            Edit
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 

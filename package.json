@@ -18,7 +18,7 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "dev": "node database/scripts/pg.mjs ensure && concurrently --names api,web --prefix-colors cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev": "node database/scripts/pg.mjs ensure && node database/scripts/migrate.mjs && concurrently --names api,web --prefix-colors cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "npm run dev --workspace @ro-wise/backend",
     "dev:web": "npm run dev --workspace @ro-wise/frontend",
     "db:up": "node database/scripts/pg.mjs up",
@@ -28,7 +28,7 @@
     "db:bootstrap": "node database/scripts/pg.mjs bootstrap",
     "db:console": "node database/scripts/pg.mjs console",
     "db:migrate": "node database/scripts/migrate.mjs",
-    "db:status": "node database/scripts/migrate.mjs --status",
+    "db:migrate:status": "node database/scripts/migrate.mjs --status",
     "db:seed": "node database/scripts/seed.mjs",
     "db:reset": "node database/scripts/reset.mjs",
     "db:verify": "node database/scripts/verify.mjs",
@@ -41,6 +41,7 @@
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "secrets": "node scripts/check-secrets.mjs",
+    "mail:test": "node backend/scripts/mail-test.ts",
     "verify": "node scripts/check-secrets.mjs && npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {

@@ -19,9 +19,9 @@ Open <http://localhost:5173>. Accounts (all use `RoWise@2026`):
 
 | User | Role | Sees |
 |---|---|---|
-| `manager@ro-wise.local` | Bilal Ahmed — plant manager of both plants | 2 plants |
-| `operator@ro-wise.local` | Imran Sheikh — operator of RW-KHI-01 | 1 plant |
-| `admin@ro-wise.local` | Ayesha Khan — super admin | everything |
+| `manager@ro-wise.local` | Manager User — plant manager of both plants | 2 plants |
+| `operator@ro-wise.local` | Operator User — operator of RW-KHI-01 | 1 plant |
+| `admin@ro-wise.local` | Admin User — super admin | everything |
 
 ---
 

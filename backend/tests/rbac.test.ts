@@ -1,10 +1,10 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AppError } from '../src/config/errors.ts';
-import { hashPassword } from '../src/lib/password.ts';
-import { authenticate } from '../src/middleware/authenticate.ts';
-import { requirePermission } from '../src/middleware/authorize.ts';
+import { AppError } from '../src/utils/errors.ts';
+import { hashPassword } from '../src/utils/password.ts';
+import { authenticate } from '../src/middlewares/authenticate.ts';
+import { requirePermission } from '../src/middlewares/authorize.ts';
 import { addMembership, createTestPlant, createTestUser, resetOperationalData } from './helpers/db.ts';
 
 /**
@@ -53,7 +53,7 @@ beforeEach(async () => {
 });
 
 async function tokenFor(userId: string, email: string, role: 'user' | 'super_admin' = 'user') {
-  const { signAccessToken } = await import('../src/lib/tokens.ts');
+  const { signAccessToken } = await import('../src/utils/tokens.ts');
   return signAccessToken({ subject: userId, email, role });
 }
 

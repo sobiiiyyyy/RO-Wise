@@ -58,6 +58,31 @@ const EnvSchema = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 
   CLIENT_URL: z.string().min(1).default('http://localhost:5173'),
+
+  // Outgoing e-mail (account credentials). Leave SMTP_HOST empty to disable sending:
+  // the administrator is then shown the temporary password once instead.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_SECURE: z
+    .enum(['true', 'false', '1', '0'])
+    .default('true')
+    .transform((value) => value === 'true' || value === '1'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
+  TEMP_PASSWORD_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+
+  // Account recovery (forgot password).
+  RESET_CODE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
+  RESET_CODE_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+  RESET_CODE_RESEND_SECONDS: z.coerce.number().int().min(10).max(600).default(60),
+  RESET_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).max(20).default(5),
+
+  // Session lifetime enforced by the server (the browser's 10-minute idle timer is the
+  // user-facing layer; these stop a stolen refresh token from living forever).
+  SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+  SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(720).default(12),
+  PASSWORD_HISTORY_DEPTH: z.coerce.number().int().min(0).max(24).default(5),
   CORS_ORIGINS: z.string().min(1).default('http://localhost:5173'),
 });
 

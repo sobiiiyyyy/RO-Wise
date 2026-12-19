@@ -1,7 +1,7 @@
 import { createApp } from './app.ts';
 import { env } from './config/env.ts';
-import { closePool } from './db/pool.ts';
-import { logger } from './lib/logger.ts';
+import { closePool } from './config/database.ts';
+import { logger } from './utils/logger.ts';
 
 const app = createApp();
 

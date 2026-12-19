@@ -1,4 +1,4 @@
-import { pool } from '../../src/db/pool.ts';
+import { pool } from '../../src/config/database.ts';
 
 /**
  * Test database helpers.
@@ -11,6 +11,11 @@ export { pool };
 
 const OPERATIONAL_TABLES = [
   'audit_logs',
+  'password_reset_requests',
+  'password_history',
+  'inventory_transactions',
+  'plant_chemicals',
+  'chemicals',
   'water_quality_items',
   'water_quality_readings',
   'plant_members',

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/config/errors.ts';
-import { decoyHash, hashPassword, verifyPassword } from '../src/lib/password.ts';
+import { AppError } from '../src/utils/errors.ts';
+import { decoyHash, hashPassword, verifyPassword } from '../src/utils/password.ts';
 import {
   generateRefreshToken,
   hashRefreshToken,
   signAccessToken,
   verifyAccessToken,
-} from '../src/lib/tokens.ts';
+} from '../src/utils/tokens.ts';
 
 describe('password hashing', () => {
   it('never stores the plain password and verifies correctly', async () => {
