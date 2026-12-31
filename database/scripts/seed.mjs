@@ -65,7 +65,9 @@ async function main() {
       const result = await seedDemo(client, { password });
       await client.query('COMMIT');
 
-      if (result.skippedReadings) {
+      if (result.skippedUsers) {
+        log('accounts already exist — reference data refreshed, demo data left alone (use db:reset to start over)');
+      } else if (result.skippedReadings) {
         log('demo readings already present — reference data refreshed only');
       } else {
         log(
@@ -73,7 +75,7 @@ async function main() {
             '2 plants, 5 users'
         );
       }
-      log(`demo password: ${result.password} (change it before the demonstration)`);
+      if (!result.skippedUsers) log(`demo password: ${result.password} (change it before the demonstration)`);
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;

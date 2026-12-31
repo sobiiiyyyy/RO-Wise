@@ -84,6 +84,7 @@ export type CreateReadingInput = z.infer<typeof createReadingSchema>;
 
 export const updateReadingSchema = z
   .object({
+    status: z.literal('final').optional(),
     sampledAt: isoDateTime.optional(),
     notes: z.string().trim().max(1000).optional(),
     items: z.array(readingItemSchema).min(1).max(40).optional(),

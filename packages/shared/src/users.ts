@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, type PlantMembershipSummary } from './auth.ts';
+import { emailSchema, verifyLoginSchema, type PlantMembershipSummary } from './auth.ts';
 import { paginationSchema } from './pagination.ts';
 import { GLOBAL_ROLES, PLANT_ROLES, type GlobalRole } from './roles.ts';
 
@@ -34,12 +34,30 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 export const updateUserSchema = z
   .object({
+    /** Another person's sign-in address. Your own goes through the e-mail change with a code. */
+    email: emailSchema.optional(),
     fullName: z.string().trim().min(2, 'Name is too short').max(120).optional(),
     globalRole: z.enum(GLOBAL_ROLES).optional(),
     status: z.enum(USER_STATUSES).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update' });
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
+/** Changing your own sign-in e-mail: the current password, then the code sent to the new address. */
+export const requestEmailChangeSchema = z.object({
+  newEmail: emailSchema,
+  currentPassword: z.string().min(1, 'Enter your current password').max(200),
+});
+export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
+
+export const verifyEmailChangeSchema = verifyLoginSchema;
+export type VerifyEmailChangeInput = z.infer<typeof verifyEmailChangeSchema>;
+
+export interface EmailChangeChallenge {
+  challengeId: string;
+  newEmail: string;
+  delivery: 'email' | 'local';
+}
 
 export const userListQuerySchema = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),

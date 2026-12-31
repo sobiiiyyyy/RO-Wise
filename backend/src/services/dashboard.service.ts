@@ -9,13 +9,20 @@ import * as readingRepository from '../repositories/reading.repository.ts';
  * enforced in every repository query; this layer only decides what to combine.
  */
 
-/** Observed salt rejection from the latest feed and permeate TDS measurements. */
-export function observedPerformance(latest: LatestReadingByPoint[]): DashboardPerformance | null {
+/** Observed salt rejection from the latest approved feed and permeate TDS measurements. */
+export function observedPerformance(latest: LatestReadingByPoint[], days = 30): DashboardPerformance | null {
   const feed = latest.find((entry) => entry.samplePoint === 'raw_feed');
   const permeate = latest.find((entry) => entry.samplePoint === 'permeate');
   const feedTds = feed?.measurements.find((m) => m.code === 'TDS');
   const permeateTds = permeate?.measurements.find((m) => m.code === 'TDS');
   if (!feed || !permeate || !feedTds || !permeateTds) return null;
+
+  const feedTime = Date.parse(feed.sampledAt);
+  const permeateTime = Date.parse(permeate.sampledAt);
+  // Compare final samples taken within an hour of one another within the selected window.
+  if (feed.status !== 'final' || permeate.status !== 'final' ||
+      Math.min(feedTime, permeateTime) < Date.now() - days * 86_400_000 ||
+      Math.abs(feedTime - permeateTime) > 3_600_000) return null;
 
   const rejection = saltRejectionPct(feedTds.value, permeateTds.value);
   if (rejection === null) return null;
@@ -61,9 +68,10 @@ export async function buildSummary(
     };
   }
 
-  const [kpis, latest, trends, recent, inventory] = await Promise.all([
+  const [kpis, latest, finalPair, trends, recent, inventory] = await Promise.all([
     dashboardRepository.kpis(plant.id, options.days, plantsInScope),
     dashboardRepository.latestByPoint(plant.id),
+    dashboardRepository.latestFinalPair(plant.id),
     dashboardRepository.trends(plant.id, options.days),
     readingRepository.listReadings(scope, { plantId: plant.id, page: 1, pageSize: 8 }),
     inventoryRepository.summary(plant.id),
@@ -77,7 +85,7 @@ export async function buildSummary(
     latestByPoint: latest,
     trends,
     recentReadings: recent.items,
-    performance: observedPerformance(latest),
+    performance: observedPerformance(finalPair, options.days),
     inventory,
   };
 }

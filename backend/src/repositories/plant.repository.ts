@@ -8,7 +8,7 @@ import type {
 } from '@ro-wise/shared';
 import { buildPaginationMeta, toOffset, type PaginationMeta } from '@ro-wise/shared';
 import type pg from 'pg';
-import { pool, query } from '../config/database.ts';
+import { executor, query } from '../config/database.ts';
 import type { Scope } from '../models/common.model.ts';
 import {
   PLANT_UPDATABLE_COLUMNS,
@@ -198,7 +198,7 @@ type Executor = Pick<pg.PoolClient, 'query'> | pg.Pool;
 export async function findMembership(
   plantId: string,
   userId: string,
-  client: Executor = pool
+  client: Executor = executor()
 ): Promise<{ role: PlantRole } | null> {
   const result = await client.query<{ role: PlantRole }>(
     'SELECT role FROM plant_members WHERE plant_id = $1 AND user_id = $2',
@@ -210,7 +210,7 @@ export async function findMembership(
 export async function addMember(
   plantId: string,
   input: AddMemberInput,
-  client: Executor = pool
+  client: Executor = executor()
 ): Promise<void> {
   await client.query(`INSERT INTO plant_members (plant_id, user_id, role) VALUES ($1, $2, $3)`, [
     plantId,
@@ -223,7 +223,7 @@ export async function updateMemberRole(
   plantId: string,
   userId: string,
   role: PlantRole,
-  client: Executor = pool
+  client: Executor = executor()
 ): Promise<number> {
   const result = await client.query(
     'UPDATE plant_members SET role = $3 WHERE plant_id = $1 AND user_id = $2',
@@ -235,7 +235,7 @@ export async function updateMemberRole(
 export async function removeMember(
   plantId: string,
   userId: string,
-  client: Executor = pool
+  client: Executor = executor()
 ): Promise<number> {
   const result = await client.query('DELETE FROM plant_members WHERE plant_id = $1 AND user_id = $2', [
     plantId,
@@ -245,7 +245,7 @@ export async function removeMember(
 }
 
 /** Guards the "last manager" rule; counted inside the same transaction as the change. */
-export async function countManagers(plantId: string, client: Executor = pool): Promise<number> {
+export async function countManagers(plantId: string, client: Executor = executor()): Promise<number> {
   const result = await client.query<{ count: number }>(
     `SELECT count(*)::int AS count FROM plant_members
       WHERE plant_id = $1 AND role = 'plant_manager'`,

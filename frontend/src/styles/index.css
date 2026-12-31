@@ -236,6 +236,73 @@
     @apply border-b-0;
   }
 
+  /* On phones and tablets each row becomes a card: the first cell is its title, every other cell
+     carries its column name in data-label, and nothing is hidden off-screen. */
+  @media (max-width: 1023px) {
+    .data-table,
+    .data-table tbody {
+      @apply block;
+    }
+    .data-table thead {
+      @apply sr-only;
+    }
+    .data-table tbody tr {
+      @apply grid grid-cols-2 gap-x-4 sm:grid-cols-4 gap-y-3 border-b border-ink-200 p-4;
+    }
+    .data-table tbody tr:last-child {
+      @apply border-b-0;
+    }
+    .data-table tbody td {
+      @apply col-span-full block min-w-0 max-w-none border-0 p-0 text-left;
+    }
+    .data-table tbody td[data-label] {
+      @apply col-span-1;
+    }
+    .data-table tbody td[data-label]::before {
+      content: attr(data-label);
+      @apply mb-1 block text-[11px] font-medium text-ink-500;
+    }
+    /* An odd number of labelled cells leaves a gap; the actions fill it. */
+    .data-table tbody td:last-child:nth-child(odd):not([data-label]) {
+      @apply self-end max-sm:col-span-1;
+    }
+    .data-table tbody td:empty {
+      @apply hidden;
+    }
+    .data-table tbody td:not([data-label]) > div:has(> button) {
+      @apply flex-wrap justify-start gap-2;
+    }
+    .data-table tbody td:not([data-label]) button {
+      @apply min-h-10 border border-ink-200 px-3;
+    }
+  }
+
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .data-table thead th,
+    .data-table tbody td {
+      @apply px-2.5;
+    }
+  }
+
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a757a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+  }
+
+  /* Phone navigation scrolls sideways; the fade shows there is more. */
+  .nav-scroll {
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 32px), transparent);
+  }
+  .nav-scroll > ul {
+    @apply w-max pr-6;
+  }
+  .nav-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Segmented control used for tabs and window pickers. */
   .segmented {
     @apply inline-flex items-center gap-0.5 rounded-lg border border-ink-200 bg-white p-0.5 shadow-soft;
@@ -321,5 +388,24 @@
   }
   .flow-dash {
     animation: none;
+  }
+}
+
+/* Phones: finger-sized controls, and 16px text so iOS does not zoom into a field.
+   Unlayered on purpose, so it wins over the h-9 / text-sm utilities. */
+@media (max-width: 639px) {
+  input:not([type='checkbox'], [type='radio'], .h-14),
+  select {
+    height: 2.75rem;
+    font-size: 16px;
+  }
+  .segmented > button {
+    padding: 0.625rem 0.875rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .data-table td.text-right {
+    text-align: left;
   }
 }

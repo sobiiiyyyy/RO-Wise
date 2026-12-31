@@ -5,5 +5,6 @@ export {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  verifyLoginSchema,
   verifyResetCodeSchema,
 } from '@ro-wise/shared';

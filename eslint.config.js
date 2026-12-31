@@ -6,6 +6,8 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      'mobile/android/**',
+      'mobile/.expo/**',
       '**/coverage/**',
       '.tools/**',
       'database/**',
@@ -16,6 +18,7 @@ export default tseslint.config(
     ],
   },
   ...tseslint.configs.recommended,
+  { files: ['mobile/*.config.js', 'mobile/plugins/*.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

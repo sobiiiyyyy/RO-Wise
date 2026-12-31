@@ -35,6 +35,16 @@ async function makePlant(code: string, name: string, manager: { id: string; emai
   return plantId;
 }
 
+it('uses the membership at the plant being edited', async () => {
+  const user = await makeUser('mixed@example.com');
+  await makePlant('MANAGED', 'Managed plant', user);
+  const viewed = await createTestPlant('VIEWED', 'Viewed plant');
+  await addMembership(viewed, user.id, 'viewer');
+  const token = await tokenFor(user.id, user.email);
+  const response = await request(app).patch(BASE + '/' + viewed).set('authorization', 'Bearer ' + token).send({ name: 'New name' });
+  expect(response.status).toBe(403);
+});
+
 describe('GET /plants — scope', () => {
   it('returns only the plants a normal user is a member of', async () => {
     const manager = await makeUser('manager@example.com');

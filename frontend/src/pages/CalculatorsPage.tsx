@@ -210,7 +210,7 @@ function PerformanceCalculator() {
                 result={result}
               />
             </Card>
-            <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-3">
               <ResultTile label="Recovery" value={result.recoveryPct} unit="%" formula="Qp ÷ Qf" emphasis />
               <ResultTile label="Salt rejection" value={result.saltRejectionPct} unit="%" formula="1 − Cp ÷ Cf" emphasis />
               <ResultTile label="Differential pressure" value={result.differentialPressureBar} unit="bar" formula="Pfeed − Pconc" emphasis />
@@ -413,7 +413,7 @@ function DosingCalculator() {
               </p>
             </Card>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <ResultTile label="Product dose" value={response.result.productDoseMgL} unit="mg/L" formula="as supplied" />
               <ResultTile label="Active delivered" value={response.result.activeGramsPerHour} unit="g/h" formula="dose × Q" />
               <ResultTile label="Neat product" value={response.result.productLitresPerHour} unit="L/h" formula="kg/h ÷ density" decimals={4} />
@@ -437,7 +437,7 @@ function FormSection({ title, children, columns = 2 }: { title: string; children
   return (
     <fieldset className="mt-4">
       <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-500">{title}</legend>
-      <div className={cn('grid gap-3', columns === 3 ? 'grid-cols-3' : 'grid-cols-2')}>{children}</div>
+      <div className={cn('grid gap-3', columns === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>{children}</div>
     </fieldset>
   );
 }

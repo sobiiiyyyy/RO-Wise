@@ -14,8 +14,9 @@
  *
  * Exit code 1 when any page logged an error.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 
 const BASE = process.argv[2] ?? 'http://localhost:5173';
 const OUT = join(process.cwd(), '.tmp', 'ui');
@@ -184,37 +185,31 @@ async function signIn(cdp) {
   // The form must exist before it is filled; a fixed delay raced the render.
   await waitFor(cdp, 'Boolean(document.querySelector("input#email"))', 10_000);
 
-  const outcome = await evaluate(
-    cdp,
-    `(async () => {
-      const setValue = (element, value) => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-        setter.call(element, value);
-        element.dispatchEvent(new Event('input', { bubbles: true }));
-      };
-
-      const email = document.querySelector('input#email');
-      const password = document.querySelector('input#password');
-      if (!email || !password) return 'form not found';
-
-      setValue(email, ${JSON.stringify(EMAIL)});
-      setValue(password, ${JSON.stringify(PASSWORD)});
-
-      const submit = [...document.querySelectorAll('button')].find((b) => /sign in/i.test(b.textContent ?? ''));
-      if (!submit) return 'submit button not found';
-      submit.click();
-
-      // Wait until the router leaves /login rather than assuming a fixed duration.
-      const deadline = Date.now() + 8000;
-      while (Date.now() < deadline) {
-        if (location.pathname !== '/login') return location.pathname;
-        await new Promise((resolve) => setTimeout(resolve, 150));
-      }
-      return location.pathname;
-    })()`
-  );
-
-  return outcome;
+  async function fill(id, value) {
+    await evaluate(cdp, `(() => {
+      const input = document.getElementById(${JSON.stringify(id)});
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  }
+  const submit = () => evaluate(cdp, "document.querySelector('button[type=submit]').click()");
+  await fill('email', EMAIL);
+  await fill('password', PASSWORD);
+  await submit();
+  const firstBox = 'input[autocomplete="one-time-code"]';
+  await waitFor(cdp, `Boolean(document.querySelector('${firstBox}'))`);
+  if (!/^[a-z0-9_-]+@ro-wise\.local$/i.test(EMAIL)) throw new Error('UI smoke requires a local demo mailbox');
+  const mail = await readFile(join(homedir(), '.ro-wise-demo-mail', EMAIL.toLowerCase() + '.txt'), 'utf8');
+  const code = mail.match(/sign-in verification code is: (\d{6})/)?.[1];
+  if (!code) throw new Error('Sign-in code missing from demo mailbox');
+  // The whole code in the first box is what phone autofill does; the form submits itself.
+  await evaluate(cdp, `(() => {
+    const input = document.querySelector('${firstBox}');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(code)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await waitFor(cdp, "location.pathname !== '/login'");
+  return evaluate(cdp, 'location.pathname');
 }
 
 /* ── main ─────────────────────────────────────────────────────────────────── */

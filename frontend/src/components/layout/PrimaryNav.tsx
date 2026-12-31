@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useHasPermission } from '@/features/auth/hooks';
 import { NAV_ITEMS, type NavItem } from '@/app/navigation';
 import { cn } from '@/lib/cn';
@@ -9,8 +10,19 @@ import { cn } from '@/lib/cn';
  * permission for are not rendered (the API enforces the same rule).
  */
 export function PrimaryNav({ className }: { className?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // On a phone the row scrolls sideways: bring the current page's pill into view.
+  useEffect(() => {
+    const nav = ref.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
+
   return (
-    <nav aria-label="Main" className={className}>
+    <nav ref={ref} aria-label="Main" className={className}>
       <ul className="flex items-center gap-1">
         {NAV_ITEMS.map((item) => (
           <NavPill key={item.to} item={item} />

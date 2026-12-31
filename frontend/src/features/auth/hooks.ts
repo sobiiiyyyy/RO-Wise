@@ -1,4 +1,4 @@
-import type { Permission } from '@ro-wise/shared';
+import { permissionsFor, type Permission } from '@ro-wise/shared';
 import { useAppSelector } from '@/app/hooks';
 import {
   selectHasPermission,
@@ -24,4 +24,13 @@ export function useIsAuthenticated(): boolean {
 
 export function useSessionStatus() {
   return useAppSelector(selectSessionStatus);
+}
+
+export function usePlantAccess() {
+  const user = useAppSelector(state => state.auth.user);
+  return (id: string | undefined, permission: Permission) => {
+    if (!id || !user?.permissions.includes(permission)) return false;
+    const role = user.plants.find(plant => plant.plantId === id)?.role;
+    return permissionsFor(user.globalRole, role ? [role] : []).includes(permission);
+  };
 }

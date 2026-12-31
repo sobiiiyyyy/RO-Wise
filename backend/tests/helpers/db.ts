@@ -12,6 +12,7 @@ export { pool };
 const OPERATIONAL_TABLES = [
   'audit_logs',
   'password_reset_requests',
+  'email_change_requests',
   'password_history',
   'inventory_transactions',
   'plant_chemicals',

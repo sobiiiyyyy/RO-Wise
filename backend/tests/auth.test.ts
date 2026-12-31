@@ -1,3 +1,6 @@
+import { outbox } from '../src/services/mail.service.ts';
+import { pool } from './helpers/db.ts';
+import { signIn } from './helpers/login.ts';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
@@ -71,12 +74,36 @@ describe('POST /auth/bootstrap', () => {
 });
 
 describe('POST /auth/login', () => {
+  it('issues one session only after a current, unused OTP', async () => {
+    const email = 'otp@example.com';
+    await makeUser({ email });
+    async function start() {
+      const response = await request(app).post(BASE + '/login').send({ email, password: PASSWORD });
+      expect(response.body.data).toEqual({ challengeId: expect.any(String), delivery: 'email' });
+      expect(response.headers['set-cookie']).toBeUndefined();
+      const code = outbox.at(-1)?.text.match(/verification code is: (\d{6})/)?.[1];
+      if (!code) throw new Error('Missing login code');
+      return { challengeId: response.body.data.challengeId as string, code };
+    }
+    const verify = (body: { challengeId: string; code: string }) => request(app).post(BASE + '/login/verify').send(body);
+    const first = await start();
+    const second = await start();
+    expect((await verify(first)).status).toBe(401);
+    const wrong = second.code === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) expect((await verify({ ...second, code: wrong })).status).toBe(401);
+    expect((await verify(second)).status).toBe(401);
+    const expired = await start();
+    await pool.query("UPDATE login_codes SET expires_at = now() - interval '1 second' WHERE challenge_id = $1", [expired.challengeId]);
+    expect((await verify(expired)).status).toBe(401);
+    const valid = await start();
+    const attempts = await Promise.all([verify(valid), verify(valid)]);
+    expect(attempts.map(r => r.status).sort()).toEqual([200, 401]);
+  });
+
   it('returns an access token and sets an httpOnly refresh cookie', async () => {
     await makeUser({ email: 'engineer@example.com' });
 
-    const response = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'engineer@example.com', password: PASSWORD });
+    const response = await signIn(app, { email: 'engineer@example.com', password: PASSWORD });
 
     expect(response.status).toBe(200);
     expect(typeof response.body.data.accessToken).toBe('string');
@@ -94,9 +121,7 @@ describe('POST /auth/login', () => {
   it('is case-insensitive about the e-mail', async () => {
     await makeUser({ email: 'mixed@example.com' });
 
-    const response = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'MiXeD@ExAmPlE.cOm', password: PASSWORD });
+    const response = await signIn(app, { email: 'MiXeD@ExAmPlE.cOm', password: PASSWORD });
 
     expect(response.status).toBe(200);
   });
@@ -104,12 +129,8 @@ describe('POST /auth/login', () => {
   it('rejects a wrong password without revealing whether the account exists', async () => {
     await makeUser({ email: 'known@example.com' });
 
-    const wrongPassword = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'known@example.com', password: 'WrongPassword1' });
-    const unknownEmail = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'nobody@example.com', password: 'WrongPassword1' });
+    const wrongPassword = await signIn(app, { email: 'known@example.com', password: 'WrongPassword1' });
+    const unknownEmail = await signIn(app, { email: 'nobody@example.com', password: 'WrongPassword1' });
 
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
@@ -122,32 +143,24 @@ describe('POST /auth/login', () => {
     await makeUser({ email: 'target@example.com' });
 
     for (let attempt = 1; attempt <= 4; attempt += 1) {
-      const response = await request(app)
-        .post(`${BASE}/login`)
-        .send({ email: 'target@example.com', password: 'WrongPassword1' });
+      const response = await signIn(app, { email: 'target@example.com', password: 'WrongPassword1' });
       expect(response.status).toBe(401);
     }
 
-    const fifth = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'target@example.com', password: 'WrongPassword1' });
+    const fifth = await signIn(app, { email: 'target@example.com', password: 'WrongPassword1' });
     expect(fifth.status).toBe(423);
     expect(fifth.body.error.code).toBe('ACCOUNT_LOCKED');
     expect(fifth.body.error.details.retryAfterSeconds).toBeGreaterThan(0);
 
     // The lock applies even to the correct password.
-    const correctWhileLocked = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'target@example.com', password: PASSWORD });
+    const correctWhileLocked = await signIn(app, { email: 'target@example.com', password: PASSWORD });
     expect(correctWhileLocked.status).toBe(423);
   });
 
   it('refuses an inactive account', async () => {
     await makeUser({ email: 'disabled@example.com', status: 'inactive' });
 
-    const response = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'disabled@example.com', password: PASSWORD });
+    const response = await signIn(app, { email: 'disabled@example.com', password: PASSWORD });
 
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('ACCOUNT_INACTIVE');
@@ -155,7 +168,7 @@ describe('POST /auth/login', () => {
 
   it('records a successful login timestamp', async () => {
     const user = await makeUser({ email: 'stamp@example.com' });
-    await request(app).post(`${BASE}/login`).send({ email: user.email, password: PASSWORD });
+    await signIn(app, { email: user.email, password: PASSWORD });
 
     const me = await request(app)
       .get(`${BASE}/me`)
@@ -217,9 +230,7 @@ describe('GET /auth/me', () => {
 describe('POST /auth/refresh — rotation and replay detection', () => {
   it('rotates the cookie and issues a fresh access token', async () => {
     await makeUser({ email: 'rotate@example.com' });
-    const login = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'rotate@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'rotate@example.com', password: PASSWORD });
     const firstCookie = refreshCookieFrom(login);
 
     const refreshed = await request(app)
@@ -234,9 +245,7 @@ describe('POST /auth/refresh — rotation and replay detection', () => {
 
   it('detects replay of a rotated token and kills the whole family', async () => {
     await makeUser({ email: 'replay@example.com' });
-    const login = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'replay@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'replay@example.com', password: PASSWORD });
     const firstCookie = refreshCookieFrom(login);
 
     const rotated = await request(app)
@@ -265,12 +274,87 @@ describe('POST /auth/refresh — rotation and replay detection', () => {
   });
 });
 
+describe('native mobile client (x-ro-client: mobile)', () => {
+  const MOBILE = { 'x-ro-client': 'mobile' };
+
+  it('returns the refresh token in the body and sets no cookie', async () => {
+    await makeUser({ email: 'mobile@example.com' });
+
+    const login = await signIn(app, { email: 'mobile@example.com', password: PASSWORD }, true);
+
+    expect(login.status).toBe(200);
+    expect(typeof login.body.data.accessToken).toBe('string');
+    expect(typeof login.body.data.refreshToken).toBe('string');
+    expect(login.body.data.refreshToken.length).toBeGreaterThan(20);
+    expect(refreshCookieFrom(login)).toBeUndefined();
+  });
+
+  it('rotates a body refresh token and returns the successor', async () => {
+    await makeUser({ email: 'mobile-rotate@example.com' });
+    const login = await signIn(app, { email: 'mobile-rotate@example.com', password: PASSWORD }, true);
+    const first = login.body.data.refreshToken as string;
+
+    const refreshed = await request(app)
+      .post(`${BASE}/refresh`)
+      .set(MOBILE)
+      .send({ refreshToken: first });
+
+    expect(refreshed.status).toBe(200);
+    expect(typeof refreshed.body.data.accessToken).toBe('string');
+    expect(typeof refreshed.body.data.refreshToken).toBe('string');
+    expect(refreshed.body.data.refreshToken).not.toBe(first);
+    expect(refreshCookieFrom(refreshed)).toBeUndefined();
+
+    // The successor works, and the exchanged token is detected as a replay.
+    const second = refreshed.body.data.refreshToken as string;
+    const replay = await request(app).post(`${BASE}/refresh`).set(MOBILE).send({ refreshToken: first });
+    expect(replay.status).toBe(401);
+    expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+
+    const revoked = await request(app).post(`${BASE}/refresh`).set(MOBILE).send({ refreshToken: second });
+    expect(revoked.status).toBe(401);
+  });
+
+  it('requires a body token — the header alone, or a body token without the header, is rejected', async () => {
+    await makeUser({ email: 'mobile-guard@example.com' });
+    const login = await signIn(app, { email: 'mobile-guard@example.com', password: PASSWORD });
+    const cookie = refreshCookieFrom(login);
+    const headerLogin = await signIn(app, { email: 'mobile-guard@example.com', password: PASSWORD }, true);
+    const bodyToken = headerLogin.body.data.refreshToken as string;
+
+    const headerOnly = await request(app).post(`${BASE}/refresh`).set(MOBILE);
+    expect(headerOnly.status).toBe(401);
+
+    // A web request cannot turn a body token into a session.
+    const bodyWithoutHeader = await request(app).post(`${BASE}/refresh`).send({ refreshToken: bodyToken });
+    expect(bodyWithoutHeader.status).toBe(401);
+
+    // The cookie flow is unchanged.
+    const cookieRefresh = await request(app).post(`${BASE}/refresh`).set('cookie', `ro_wise_rt=${cookie}`);
+    expect(cookieRefresh.status).toBe(200);
+  });
+
+  it('revokes the mobile refresh family on logout', async () => {
+    await makeUser({ email: 'mobile-logout@example.com' });
+    const login = await signIn(app, { email: 'mobile-logout@example.com', password: PASSWORD }, true);
+    const { accessToken, refreshToken } = login.body.data;
+
+    const logout = await request(app)
+      .post(`${BASE}/logout`)
+      .set(MOBILE)
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ refreshToken });
+    expect(logout.status).toBe(200);
+
+    const reuse = await request(app).post(`${BASE}/refresh`).set(MOBILE).send({ refreshToken });
+    expect(reuse.status).toBe(401);
+  });
+});
+
 describe('POST /auth/logout', () => {
   it('revokes the refresh family', async () => {
     await makeUser({ email: 'logout@example.com' });
-    const login = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: 'logout@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'logout@example.com', password: PASSWORD });
     const cookie = refreshCookieFrom(login);
     const accessToken = login.body.data.accessToken;
 
@@ -299,9 +383,7 @@ describe('PATCH /auth/password', () => {
 
   it('changes the password and revokes every session', async () => {
     const user = await makeUser({ email: 'pw2@example.com' });
-    const login = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: user.email, password: PASSWORD });
+    const login = await signIn(app, { email: user.email, password: PASSWORD });
     const cookie = refreshCookieFrom(login);
 
     const response = await request(app)
@@ -317,14 +399,10 @@ describe('PATCH /auth/password', () => {
     expect(reuse.status).toBe(401);
 
     // Old password no longer works, new one does.
-    const oldLogin = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: user.email, password: PASSWORD });
+    const oldLogin = await signIn(app, { email: user.email, password: PASSWORD });
     expect(oldLogin.status).toBe(401);
 
-    const newLogin = await request(app)
-      .post(`${BASE}/login`)
-      .send({ email: user.email, password: 'BrandNewPass123' });
+    const newLogin = await signIn(app, { email: user.email, password: 'BrandNewPass123' });
     expect(newLogin.status).toBe(200);
   });
 
@@ -342,6 +420,6 @@ describe('PATCH /auth/password', () => {
 
 /** Logs in and returns the access token. */
 async function tokenFor(email: string): Promise<string> {
-  const response = await request(app).post(`${BASE}/login`).send({ email, password: PASSWORD });
+  const response = await signIn(app, { email, password: PASSWORD });
   return response.body.data.accessToken;
 }

@@ -11,6 +11,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  verifyLoginSchema,
   verifyResetCodeSchema,
 } from '../validators/auth.validator.ts';
 
@@ -67,6 +68,7 @@ authRoutes.use((_req, res, next) => {
 
 authRoutes.post('/bootstrap', credentialLimiter, validateBody(bootstrapSchema), authController.bootstrap);
 authRoutes.post('/login', credentialLimiter, validateBody(loginSchema), authController.login);
+authRoutes.post('/login/verify', credentialLimiter, validateBody(verifyLoginSchema), authController.verifyLogin);
 authRoutes.post('/refresh', credentialLimiter, authController.refresh);
 authRoutes.post('/logout', authenticate, authController.logout);
 authRoutes.post('/logout-all', authenticate, authController.logoutAll);

@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { SAMPLE_POINT_LABELS, type ReadingStatus } from '@ro-wise/shared';
+import { SAMPLE_POINT_LABELS, type ReadingDetail, type ReadingStatus } from '@ro-wise/shared';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Alert } from '@/components/ui/Alert';
-import { useHasPermission } from '@/features/auth/hooks';
+import { useAppSelector } from '@/app/hooks';
+import { usePlantAccess } from '@/features/auth/hooks';
 import { ApiError } from '@/lib/errors';
-import { useGetReadingQuery, useVoidReadingMutation } from '../api';
+import { useGetReadingQuery, useUpdateReadingMutation, useVoidReadingMutation } from '../api';
 
 const STATUS_TONE: Record<ReadingStatus, 'warning' | 'success' | 'neutral'> = {
   draft: 'warning',
@@ -33,7 +34,9 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
   const [voidingOpen, setVoidingOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canVoid = useHasPermission('reading:void');
+  const user = useAppSelector(state => state.auth.user);
+  const canAtPlant = usePlantAccess();
+  const canVoid = canAtPlant(reading?.plantId, 'reading:void');
 
   async function submitVoid() {
     if (!reading) return;
@@ -85,6 +88,7 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
             </Alert>
           ) : null}
 
+          {reading.status === 'draft' && canAtPlant(reading.plantId, 'reading:update') && (canVoid || reading.recordedBy.id === user?.id) && <DraftEditor key={reading.id} reading={reading} />}
           {reading.notes ? (
             <p className="rounded-lg border border-ink-200 bg-brand-50/50 px-3 py-2 text-xs text-ink-600">
               {reading.notes}
@@ -149,4 +153,42 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
       )}
     </Modal>
   );
+}
+
+function DraftEditor({ reading }: { reading: ReadingDetail }) {
+  const [update, { isLoading }] = useUpdateReadingMutation();
+  const [notes, setNotes] = useState(reading.notes ?? '');
+  const [values, setValues] = useState(reading.items.map(item => String(item.value)));
+  const [message, setMessage] = useState('');
+  async function saveDraft(finalize: boolean) {
+    const items = reading.items.map((item, index) => ({
+      parameterId: item.parameterId, unit: item.unit, value: Number(values[index]),
+    }));
+    if (values.some(value => !value.trim()) || items.some(item => !Number.isFinite(item.value))) {
+      setMessage('Enter a number for each measurement.');
+      return;
+    }
+    try {
+      await update({ id: reading.id, changes: { notes, items, ...(finalize ? { status: 'final' as const } : {}) } }).unwrap();
+      setMessage('Draft saved.');
+    } catch (error) {
+      setMessage(ApiError.from(error).message);
+    }
+  }
+
+
+  return <section className="space-y-2">
+    {reading.items.map((item, index) => <label className="block" key={item.parameterId}>{item.name} ({item.unit})
+      <Input type="number" step="any" value={values[index] ?? ''} onChange={event => {
+        const text = event.target.value;
+        setValues(previous => previous.map((value, i) => i === index ? text : value));
+      }} />
+    </label>)}
+    <label className="block">Draft notes<Input value={notes} maxLength={1000} onChange={e => setNotes(e.target.value)} /></label>
+    {message && <p role="status">{message}</p>}
+    <div className="flex gap-2">
+      <Button variant="secondary" disabled={isLoading} onClick={() => void saveDraft(false)}>Save draft</Button>
+      <Button disabled={isLoading} onClick={() => void saveDraft(true)}>Save as final</Button>
+    </div>
+  </section>;
 }

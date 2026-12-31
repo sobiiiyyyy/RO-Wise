@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { KeyRound, Pencil, Plus, Power, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { KeyRound, Mail, Pencil, Plus, Power, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import {
   GLOBAL_ROLE_LABELS,
   PLANT_ROLE_LABELS,
@@ -24,6 +24,8 @@ import { selectCurrentUser } from '@/features/auth/authSlice';
 import { useListPlantsQuery } from '@/features/plants/api';
 import { useListUsersQuery, useResetCredentialsMutation, useUpdateUserMutation } from '@/features/users/api';
 import { UserFormModal } from '@/features/users/components/UserFormModal';
+import { ChangeEmailModal } from '@/features/users/components/ChangeEmailModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { CredentialsResultModal } from '@/features/users/components/CredentialsResultModal';
 import { ApiError } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
@@ -49,6 +51,9 @@ export function UsersPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedUser | undefined>(undefined);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ user: ManagedUser; kind: 'status' | 'reset' } | null>(null);
+  const [acting, setActing] = useState(false);
   const [issued, setIssued] = useState<IssuedCredentialsResponse | null>(null);
 
   const users = data?.items ?? [];
@@ -73,6 +78,15 @@ export function UsersPage() {
     }
   }
 
+  async function runPending() {
+    if (!pendingAction) return;
+    setActing(true);
+    if (pendingAction.kind === 'reset') await reset(pendingAction.user);
+    else await toggleStatus(pendingAction.user);
+    setActing(false);
+    setPendingAction(null);
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -92,11 +106,11 @@ export function UsersPage() {
         }
       />
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child]:col-span-2">
         <KpiTile title="Accounts" value={data?.meta.total ?? '—'} icon={<Users className="h-4 w-4" aria-hidden />} tone="neutral" />
         <KpiTile
-          title="Temporary passwords outstanding"
-          caption="Still on a temporary password (this page)"
+          title="Temporary passwords"
+          caption="Not yet replaced (this page)"
           value={pending}
           icon={<KeyRound className="h-4 w-4" aria-hidden />}
           tone={pending > 0 ? 'warning' : 'success'}
@@ -111,11 +125,11 @@ export function UsersPage() {
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" aria-hidden />
           <Input aria-label="Search accounts" placeholder="Search name or e-mail" className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
-        <div className="w-44">
+        <div className="w-full sm:w-44">
           <Select aria-label="Filter by status" value={status} onChange={(event) => setStatus(event.target.value as '' | UserStatus)}>
             <option value="">All statuses</option>
             <option value="active">Active</option>
@@ -145,7 +159,7 @@ export function UsersPage() {
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[960px]">
+            <table className="data-table lg:min-w-[720px]">
               <thead>
                 <tr>
                   <th>Person</th>
@@ -183,7 +197,7 @@ export function UsersPage() {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="System role">
                         {user.globalRole === 'super_admin' ? (
                           <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-brand-700">
                             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
@@ -193,7 +207,7 @@ export function UsersPage() {
                           <span className="text-[13px] text-ink-700">Staff</span>
                         )}
                       </td>
-                      <td className="max-w-[280px]">
+                      <td data-label="Plant access" className="max-w-[280px]">
                         {user.globalRole === 'super_admin' ? (
                           <span className="text-xs text-ink-500">All plants</span>
                         ) : user.plants.length === 0 ? (
@@ -212,7 +226,7 @@ export function UsersPage() {
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Status">
                         {user.status === 'inactive' ? (
                           <StatusPill label="Deactivated" tone="neutral" />
                         ) : user.mustChangePassword ? (
@@ -223,7 +237,7 @@ export function UsersPage() {
                           <StatusPill label="Active" tone="success" />
                         )}
                       </td>
-                      <td className="num whitespace-nowrap text-[13px] text-ink-600">{user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Never'}</td>
+                      <td data-label="Last sign-in" className="num whitespace-nowrap text-[13px] text-ink-600">{user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Never'}</td>
                       <td>
                         <div className="flex justify-end gap-1">
                           <ActionButton
@@ -234,20 +248,25 @@ export function UsersPage() {
                             icon={<Pencil className="h-3 w-3" aria-hidden />}
                             label="Edit"
                           />
+                          {isMe ? (
+                            <ActionButton onClick={() => setEmailOpen(true)} icon={<Mail className="h-3 w-3" aria-hidden />} label="Change e-mail" />
+                          ) : null}
                           {!isMe && user.status === 'active' ? (
                             <ActionButton
-                              onClick={() => void reset(user)}
+                              onClick={() => setPendingAction({ user, kind: 'reset' })}
                               disabled={resetState.isLoading}
                               icon={<KeyRound className="h-3 w-3" aria-hidden />}
                               label="Send new password"
+                              compact
                             />
                           ) : null}
                           {!isMe ? (
                             <ActionButton
-                              onClick={() => void toggleStatus(user)}
+                              onClick={() => (user.status === 'active' ? setPendingAction({ user, kind: 'status' }) : void toggleStatus(user))}
                               icon={<Power className="h-3 w-3" aria-hidden />}
                               label={user.status === 'active' ? 'Deactivate' : 'Reactivate'}
                               danger={user.status === 'active'}
+                              compact
                             />
                           ) : null}
                         </div>
@@ -266,12 +285,32 @@ export function UsersPage() {
         open={formOpen}
         user={editing}
         plants={plantsData?.items ?? []}
+        isMe={editing !== undefined && editing.id === me?.id}
+        onChangeOwnEmail={() => {
+          setFormOpen(false);
+          setEditing(undefined);
+          setEmailOpen(true);
+        }}
         onClose={() => {
           setFormOpen(false);
           setEditing(undefined);
         }}
         onIssued={setIssued}
       />
+      <ChangeEmailModal open={emailOpen} onClose={() => setEmailOpen(false)} />
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={pendingAction?.kind === 'reset' ? 'Send a new password?' : `Deactivate ${pendingAction?.user.fullName ?? ''}?`}
+        confirmLabel={pendingAction?.kind === 'reset' ? 'Send new password' : 'Deactivate account'}
+        danger={pendingAction?.kind === 'status'}
+        loading={acting}
+        onConfirm={() => void runPending()}
+        onClose={() => setPendingAction(null)}
+      >
+        {pendingAction?.kind === 'reset'
+          ? `A temporary password goes to ${pendingAction.user.email}. Their current password stops working and they are signed out everywhere.`
+          : 'They are signed out everywhere and cannot sign in until you reactivate the account. Their records are kept.'}
+      </ConfirmDialog>
       <CredentialsResultModal result={issued} onClose={() => setIssued(null)} />
     </div>
   );
@@ -283,25 +322,30 @@ function ActionButton({
   label,
   danger = false,
   disabled = false,
+  compact = false,
 }: {
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
   danger?: boolean;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={label}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition disabled:opacity-50',
+        compact && 'lg:max-xl:p-2.5',
         danger ? 'text-danger hover:bg-danger/8' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'
       )}
     >
       {icon}
-      {label}
+      {/* Icons only at small laptop widths, or the last action falls off the table's edge. */}
+      <span className={cn(compact && 'lg:max-xl:sr-only')}>{label}</span>
     </button>
   );
 }

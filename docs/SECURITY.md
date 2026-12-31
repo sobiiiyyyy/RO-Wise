@@ -20,6 +20,7 @@ leaves an attacker facing the next, and every attempt leaves a trace in the audi
 | Cached credentials | `Cache-Control: no-store` on every `/auth` response | `routes/auth.routes.ts` |
 | Admin-issued passwords | Temporary password expires after 72 h and must be changed before anything else works | `middlewares/authenticate.ts` |
 | Privilege misuse | Permissions checked by the API on every request, plant scope enforced in SQL | `middlewares/authorize.ts`, repositories |
+| Changed sign-in e-mail | Your own needs the current password and a code sent to the new address; either way every session ends, outstanding codes die, both addresses are notified and the change is audited | `services/email-change.service.ts` |
 | Forensics | Every sign-in, failure, lockout, reset, timeout and password change is written to `audit_logs` | `repositories/audit.repository.ts` |
 
 ## Forgot password
@@ -56,8 +57,8 @@ times out on schedule when it wakes. All values are in `.env` (`SESSION_*`) and
 
 - **E-mail is the recovery factor.** Whoever controls a user's mailbox can reset their password.
   Use work accounts with two-step verification on the mailbox.
-- **No second factor at sign-in yet.** TOTP (authenticator app) is the recommended next step for
-  super admins and plant managers.
+- **Sign-in requires a password and a single-use e-mail code.** Development accounts using
+  the reserved demo domain receive the code in the Windows user's local demo mailbox.
 - **HTTPS is required in production.** Set `COOKIE_SECURE=true` behind TLS; over plain HTTP the
   cookie and password travel unencrypted.
 - **Per-IP limits can be spread across many IPs.** The per-account lockout and per-account reset

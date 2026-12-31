@@ -78,6 +78,8 @@ export function DashboardPage() {
     [data]
   );
 
+  const newest = data?.latestByPoint.map((entry) => entry.sampledAt).sort().at(-1);
+
   if (isError) {
     return (
       <div className="space-y-4">
@@ -99,7 +101,7 @@ export function DashboardPage() {
         description="What was recorded, what needs attention, and how water quality is moving."
         actions={
           <>
-            <div className="w-72">
+            <div className="w-full sm:w-72">
               <Select
                 aria-label="Select plant"
                 value={plantId || data?.plant?.id || ''}
@@ -139,13 +141,23 @@ export function DashboardPage() {
         />
       ) : (
         <div className={cn('space-y-6 transition-opacity', isFetching && 'opacity-70')}>
+          {data.kpis.readingsInWindow === 0 && newest ? (
+            <Alert tone="info" title={`No readings in the last ${data.windowDays} days`}>
+              The newest is from {formatDate(newest)}.{' '}
+              {data.windowDays < 90 ? (
+                <button type="button" className="font-medium text-brand-700 underline" onClick={() => setDays(90)}>
+                  Show the last 90 days
+                </button>
+              ) : null}
+            </Alert>
+          ) : null}
           <ProcessHero
             plantName={data.plant.name}
             performance={data.performance}
             designRecovery={data.plant.designRecoveryPct}
           />
 
-          <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key figures">
+          <section className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Key figures">
             <KpiTile
               title={`Readings · last ${data.windowDays} days`}
               caption={data.plant.name}
@@ -319,7 +331,7 @@ function PerformanceCard({
       <Card>
         <CardHeader title="Membrane performance" description="Observed salt rejection" />
         <p className="text-xs text-ink-500">
-          Needs a feed and a permeate reading with TDS to calculate rejection.
+          Needs a final feed and a final permeate reading with TDS, taken within an hour of each other.
         </p>
       </Card>
     );

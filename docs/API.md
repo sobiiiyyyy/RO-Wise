@@ -31,6 +31,7 @@ Status codes used consistently: `401` not authenticated · `403` authenticated b
 |---|---|---|---|
 | POST | `/auth/bootstrap` | public | creates the first super admin; **409 once any user exists** |
 | POST | `/auth/login` | public | 10/min per IP + lockout after 5 failures |
+| POST | `/auth/login/verify` | public | verifies the current six-digit code and issues a session |
 | POST | `/auth/refresh` | cookie | rotates the refresh token; replay revokes the whole family |
 | POST | `/auth/logout` | Bearer | revokes the refresh family |
 | GET | `/auth/me` | Bearer | identity, effective permissions, plant memberships |
@@ -67,6 +68,10 @@ POST /auth/reset-password         { "resetToken": "…", "newPassword": "…" }
 ```http
 POST /auth/login
 { "email": "operator@ro-wise.local", "password": "RoWise@2026" }
+200 { "data": { "challengeId": "<uuid>", "delivery": "local" } }
+
+POST /auth/login/verify
+{ "challengeId": "<uuid>", "code": "<six digits>" }
 → 200 { "data": { "accessToken": "...", "expiresIn": 900, "user": { "permissions": ["plant:read", …] } } }
    Set-Cookie: ro_wise_rt=…; HttpOnly; SameSite=Strict; Path=/api/v1/auth
 ```
@@ -121,7 +126,9 @@ the future · same plant+point+time already recorded (409) · no measurements ·
 | GET | `/users` | `user:manage` | `?search=&status=&globalRole=&page=` — accounts with their plant roles |
 | POST | `/users` | `user:manage` | `{ email, fullName, globalRole, plants: [{ plantId, role }] }` — server generates a temporary password and e-mails it; returned **only** if the e-mail fails |
 | GET | `/users/:id` | `user:manage` | |
-| PATCH | `/users/:id` | `user:manage` | `{ fullName?, globalRole?, status? }`; deactivation revokes all sessions; cannot deactivate/demote yourself or the last super admin → 409 |
+| PATCH | `/users/:id` | `user:manage` | `{ email?, fullName?, globalRole?, status? }`; a new e-mail or deactivation revokes all sessions; a new e-mail also voids codes sent to the old address and notifies both; an address in use, or your own e-mail → 409; cannot deactivate/demote yourself or the last super admin → 409 |
+| POST | `/users/me/email` | `user:manage` | `{ newEmail, currentPassword }` — sends a code to the new address; nothing changes yet |
+| POST | `/users/me/email/verify` | `user:manage` | `{ challengeId, code }` — switches the e-mail and ends every session; 5 attempts, 10 minutes |
 | POST | `/users/:id/reset-credentials` | `user:manage` | new temporary password, e-mailed; old password and sessions die |
 
 A temporary password expires after `TEMP_PASSWORD_TTL_HOURS` (default 72) → `401 CREDENTIALS_EXPIRED`.

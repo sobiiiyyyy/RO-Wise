@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, KeyRound, LogOut, MonitorX, ShieldCheck } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut, Mail, MonitorX, Pencil, ShieldCheck } from 'lucide-react';
 import { GLOBAL_ROLE_LABELS, PLANT_ROLE_LABELS } from '@ro-wise/shared';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { selectCurrentUser, signedOut } from '@/features/auth/authSlice';
 import { useLogoutAllMutation, useLogoutMutation } from '@/features/auth/api';
+import { useHasPermission } from '@/features/auth/hooks';
+import { ChangeEmailModal } from '@/features/users/components/ChangeEmailModal';
+import { ChangeNameModal } from '@/features/users/components/ChangeNameModal';
 import { BrandMark } from './Brand';
 import { PrimaryNav } from './PrimaryNav';
 
@@ -16,6 +19,9 @@ export function Topbar() {
   const [logout] = useLogoutMutation();
   const [logoutAll] = useLogoutAllMutation();
   const [open, setOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const canEditSelf = useHasPermission('user:manage');
   const [busy, setBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -137,6 +143,34 @@ export function Topbar() {
                   </div>
                 ) : null}
                 <div className="border-t border-ink-100 pt-1.5">
+                  {canEditSelf ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        setNameOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium text-ink-700 transition hover:bg-ink-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      Change name
+                    </button>
+                  ) : null}
+                  {canEditSelf ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        setEmailOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium text-ink-700 transition hover:bg-ink-100"
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden />
+                      Change e-mail
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     role="menuitem"
@@ -177,7 +211,9 @@ export function Topbar() {
       </div>
 
       {/* Below lg the pills scroll horizontally on their own row. */}
-      <PrimaryNav className="overflow-x-auto px-4 pb-2.5 sm:px-6 lg:hidden" />
+      <PrimaryNav className="nav-scroll overflow-x-auto px-4 pb-2.5 sm:px-6 lg:hidden" />
+      <ChangeNameModal open={nameOpen} onClose={() => setNameOpen(false)} />
+      <ChangeEmailModal open={emailOpen} onClose={() => setEmailOpen(false)} />
     </header>
   );
 }

@@ -39,6 +39,11 @@ const SESSION = {
   },
 };
 
+function loginResponse(url: string) {
+  if (url.endsWith('/login/verify')) return json(SESSION);
+  return json({ data: { challengeId: 'test-challenge', delivery: 'email' } });
+}
+
 function renderLogin() {
   return renderWithProviders(<div />, {
     route: '/login',
@@ -78,15 +83,16 @@ describe('LoginPage', () => {
 
   it('signs in and redirects to the dashboard', async () => {
     const user = userEvent.setup();
-    stubFetch((url) => {
-      if (url.includes('/auth/login')) return json(SESSION);
-      return json({});
-    });
+    stubFetch(loginResponse);
     const { store } = renderLogin();
 
     await user.type(screen.getByLabelText(/e-mail/i), 'operator@ro-wise.local');
     await user.type(screen.getByLabelText(/password/i), 'RoWise@2026');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await screen.findByText(/code we sent to operator@ro-wise\.local/i);
+    // Each digit moves to the next box, and the last one submits.
+    await user.type(screen.getByLabelText('Verification code digit 1'), '1');
+    await user.keyboard('23456');
 
     expect(await screen.findByText('dashboard-marker')).toBeInTheDocument();
     expect(store.getState().auth.accessToken).toBe('fresh-token');
@@ -119,14 +125,46 @@ describe('LoginPage', () => {
     expect(screen.getByText(/e-mail or password is incorrect/i)).toBeInTheDocument();
   });
 
+  it('clears a wrong code and lets the user try again', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    stubFetch((url) => {
+      if (!url.endsWith('/login/verify')) return loginResponse(url);
+      attempts += 1;
+      return attempts === 1
+        ? json({ error: { code: 'INVALID_CODE', message: 'Incorrect or expired code', requestId: 'r' } }, 401)
+        : json(SESSION);
+    });
+    renderLogin();
+    await user.type(screen.getByLabelText(/e-mail/i), 'operator@ro-wise.local');
+    await user.type(screen.getByLabelText(/password/i), 'RoWise@2026');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    const first = await screen.findByLabelText('Verification code digit 1');
+    await user.click(first);
+    await user.paste('000000');
+    expect(await screen.findByText(/incorrect or expired code|code is incorrect/i)).toBeInTheDocument();
+    expect(first).toHaveValue('');
+    expect(screen.getByRole('button', { name: /send a new code in/i })).toBeDisabled();
+
+    await user.click(first);
+    await user.paste('123456');
+    expect(await screen.findByText('dashboard-marker')).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
   it('never persists the access token to storage', async () => {
     const user = userEvent.setup();
-    stubFetch((url) => (url.includes('/auth/login') ? json(SESSION) : json({})));
+    stubFetch(loginResponse);
     renderLogin();
 
     await user.type(screen.getByLabelText(/e-mail/i), 'operator@ro-wise.local');
     await user.type(screen.getByLabelText(/password/i), 'RoWise@2026');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await screen.findByText(/code we sent to operator@ro-wise\.local/i);
+    // Each digit moves to the next box, and the last one submits.
+    await user.type(screen.getByLabelText('Verification code digit 1'), '1');
+    await user.keyboard('23456');
 
     await screen.findByText('dashboard-marker');
 

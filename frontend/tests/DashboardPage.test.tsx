@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { renderWithProviders, stateWithPermissions } from './utils/render';
@@ -155,6 +156,23 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />, { preloaded: managerState });
 
     expect(await screen.findByText(/no plant in scope/i)).toBeInTheDocument();
+  });
+
+  it('says when the window is empty and offers a longer one', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.includes('/dashboard/summary')) return json({ data: [PLANT], meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 } });
+      urls.push(url);
+      const days = url.includes('days=90') ? 90 : 30;
+      return json({ data: { ...SUMMARY, windowDays: days, kpis: { ...SUMMARY.kpis, readingsInWindow: days === 90 ? 32 : 0 } } });
+    }));
+    renderWithProviders(<DashboardPage />, { preloaded: stateWithPermissions(['plant:read', 'reading:read']) });
+
+    expect(await screen.findByText(/no readings in the last 30 days/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /show the last 90 days/i }));
+    await waitFor(() => expect(screen.queryByText(/no readings in the last/i)).not.toBeInTheDocument());
+    expect(urls.at(-1)).toContain('days=90');
   });
 
   it('reports a clean bill of health when nothing is out of range', async () => {

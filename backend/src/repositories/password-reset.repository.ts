@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { pool, query } from '../config/database.ts';
+import { executor, query } from '../config/database.ts';
 
 /** Password-recovery requests and password history. SQL only. */
 
@@ -32,7 +32,7 @@ export async function latestRequestAt(userId: string): Promise<Date | null> {
 }
 
 /** Every unfinished request for the user stops working (a new code supersedes old ones). */
-export async function invalidateOpenRequests(userId: string, client: Executor = pool): Promise<void> {
+export async function invalidateOpenRequests(userId: string, client: Executor = executor()): Promise<void> {
   await client.query(
     `UPDATE password_reset_requests SET invalidated_at = now()
       WHERE user_id = $1 AND consumed_at IS NULL AND invalidated_at IS NULL`,
@@ -119,7 +119,7 @@ export async function recentPasswordHashes(userId: string, depth: number): Promi
   return result.rows.map((row) => row.password_hash);
 }
 
-export async function rememberPassword(userId: string, passwordHash: string, depth: number, client: Executor = pool): Promise<void> {
+export async function rememberPassword(userId: string, passwordHash: string, depth: number, client: Executor = executor()): Promise<void> {
   await client.query('INSERT INTO password_history (user_id, password_hash) VALUES ($1, $2)', [userId, passwordHash]);
   // Keep only what the policy needs; old hashes are liability, not value.
   await client.query(

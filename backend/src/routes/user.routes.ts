@@ -1,14 +1,34 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { env } from '../config/env.ts';
 import * as userController from '../controllers/user.controller.ts';
 import { authenticate } from '../middlewares/authenticate.ts';
 import { requirePermission } from '../middlewares/authorize.ts';
 import { validateBody, validateQuery } from '../middlewares/validate.ts';
-import { createUserSchema, updateUserSchema, userListQuerySchema } from '../validators/user.validator.ts';
+import {
+  createUserSchema,
+  requestEmailChangeSchema,
+  updateUserSchema,
+  userListQuerySchema,
+  verifyEmailChangeSchema,
+} from '../validators/user.validator.ts';
 
 /** Staff accounts — every route requires `user:manage` (super administrator). */
 export const userRoutes: Router = Router();
 
 userRoutes.use(authenticate, requirePermission('user:manage'));
+
+/** Each request checks a password and sends mail, so it gets the same tight budget as recovery. */
+const emailChangeLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: env.isTest ? 100_000 : 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in 15 minutes.' } },
+});
+
+userRoutes.post('/me/email', emailChangeLimiter, validateBody(requestEmailChangeSchema), userController.requestEmailChange);
+userRoutes.post('/me/email/verify', emailChangeLimiter, validateBody(verifyEmailChangeSchema), userController.confirmEmailChange);
 
 userRoutes.get('/', validateQuery(userListQuerySchema), userController.listUsers);
 userRoutes.post('/', validateBody(createUserSchema), userController.createUser);

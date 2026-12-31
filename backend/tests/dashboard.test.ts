@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { observedPerformance } from '../src/services/dashboard.service.ts';
+import type { LatestReadingByPoint } from '@ro-wise/shared';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { hashPassword } from '../src/utils/password.ts';
@@ -91,6 +93,18 @@ async function insertReading(options: {
 
   return readingId;
 }
+
+it('only compares final TDS samples close in time within the dashboard window', () => {
+  const sample = (point: 'raw_feed' | 'permeate', hours: number, status: 'draft' | 'final' = 'final'): LatestReadingByPoint => ({
+    samplePoint: point, status, sampledAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
+    measurements: [{ code: 'TDS', name: 'TDS', value: point === 'raw_feed' ? 1000 : 100, unit: 'mg/L', withinRange: true }],
+  });
+  const feed = sample('raw_feed', 1);
+  expect(observedPerformance([feed, sample('permeate', 1.25)], 7)?.saltRejectionPct).toBe(90);
+  expect(observedPerformance([feed, sample('permeate', 1, 'draft')], 7)).toBeNull();
+  expect(observedPerformance([feed, sample('permeate', 6)], 7)).toBeNull();
+  expect(observedPerformance([sample('raw_feed', 200), sample('permeate', 200)], 7)).toBeNull();
+});
 
 describe('GET /dashboard/summary', () => {
   it('returns counts, latest readings and trends for a plant', async () => {
@@ -292,4 +306,21 @@ describe('GET /dashboard/summary', () => {
     expect(response.body.data.trends).toEqual([]);
     expect(response.body.data.kpis.plantsInScope).toBe(0);
   });
+});
+
+it('keeps showing rejection from the last final pair while a newer draft exists', async () => {
+  const user = await makeUser('draft@example.com');
+  const plantId = await createTestPlant('DASH-D', 'Draft Plant');
+  await addMembership(plantId, user.id, 'plant_manager');
+  const add = (samplePoint: string, daysAgo: number, value: number, status: 'draft' | 'final') =>
+    insertReading({ plantId, userId: user.id, samplePoint, daysAgo, status, values: [{ code: 'TDS', value }] });
+  await add('raw_feed', 3, 1000, 'final');
+  await add('permeate', 3, 20, 'final');
+  await add('raw_feed', 1, 1200, 'draft');
+  await add('permeate', 1, 30, 'final');
+
+  const response = await request(app).get('/api/v1/dashboard/summary').query({ plantId })
+    .set('authorization', `Bearer ${await tokenFor(user.id, user.email)}`);
+  expect(response.status).toBe(200);
+  expect(response.body.data.performance).toMatchObject({ feedTdsMgL: 1000, permeateTdsMgL: 20, saltRejectionPct: 98 });
 });

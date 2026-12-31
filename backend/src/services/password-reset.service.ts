@@ -80,45 +80,48 @@ export async function requestReset(email: string, context: RequestContext): Prom
     return genericResponse();
   }
 
-  const last = await passwordResetRepository.latestRequestAt(user.id);
-  const inCooldown = last !== null && Date.now() - last.getTime() < env.RESET_CODE_RESEND_SECONDS * 1000;
-  const overQuota = (await passwordResetRepository.countRecentRequests(user.id, 60)) >= env.RESET_REQUESTS_PER_HOUR;
+  const code = await withTransaction(async client => {
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    const last = await passwordResetRepository.latestRequestAt(user.id);
+    const inCooldown = last !== null && Date.now() - last.getTime() < env.RESET_CODE_RESEND_SECONDS * 1000;
+    const overQuota = (await passwordResetRepository.countRecentRequests(user.id, 60)) >= env.RESET_REQUESTS_PER_HOUR;
 
-  if (inCooldown || overQuota) {
+    if (inCooldown || overQuota) {
+      await writeAudit({
+        userId: user.id,
+        action: 'auth.reset_throttled',
+        entityType: 'user',
+        entityId: user.id,
+        ip,
+        userAgent: context.userAgent ?? null,
+        metadata: { reason: inCooldown ? 'cooldown' : 'hourly_quota' },
+      });
+      return null;
+    }
+
+    const code = generateCode();
+    await passwordResetRepository.invalidateOpenRequests(user.id);
+    await passwordResetRepository.createRequest({
+      userId: user.id,
+      codeHash: hmac(code),
+      expiresAt: new Date(Date.now() + env.RESET_CODE_TTL_MINUTES * 60_000),
+      ip,
+      userAgent: context.userAgent ?? null,
+    });
+
     await writeAudit({
       userId: user.id,
-      action: 'auth.reset_throttled',
+      action: 'auth.reset_requested',
       entityType: 'user',
       entityId: user.id,
       ip,
       userAgent: context.userAgent ?? null,
-      metadata: { reason: inCooldown ? 'cooldown' : 'hourly_quota' },
     });
-    return genericResponse();
-  }
-
-  const code = generateCode();
-  await passwordResetRepository.invalidateOpenRequests(user.id);
-  await passwordResetRepository.createRequest({
-    userId: user.id,
-    codeHash: hmac(code),
-    expiresAt: new Date(Date.now() + env.RESET_CODE_TTL_MINUTES * 60_000),
-    ip,
-    userAgent: context.userAgent ?? null,
+    return code;
   });
-
-  sendInBackground(
+  if (code) sendInBackground(
     resetCodeEmail({ fullName: user.full_name, email: user.email, code, minutes: env.RESET_CODE_TTL_MINUTES, ip })
   );
-
-  await writeAudit({
-    userId: user.id,
-    action: 'auth.reset_requested',
-    entityType: 'user',
-    entityId: user.id,
-    ip,
-    userAgent: context.userAgent ?? null,
-  });
 
   return genericResponse();
 }
@@ -128,47 +131,52 @@ export async function requestReset(email: string, context: RequestContext): Prom
 export async function verifyCode(email: string, code: string, context: RequestContext): Promise<VerifyResetCodeResponse> {
   const ip = clientIp(context.ip);
   const user = await userRepository.findUserByEmail(email);
-  const request = user && user.status === 'active' ? await passwordResetRepository.findLiveRequest(user.id) : null;
+  const verified = await withTransaction(async client => {
+    if (user) await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    const request = user && user.status === 'active' ? await passwordResetRepository.findLiveRequest(user.id) : null;
 
-  if (!user || !request) {
-    safeEqualHex(hmac(code), hmac(generateCode())); // keep timing comparable
-    throw invalidCode();
-  }
+    if (!user || !request) {
+      safeEqualHex(hmac(code), hmac(generateCode())); // keep timing comparable
+      return null;
+    }
 
-  if (request.attempts >= env.RESET_CODE_MAX_ATTEMPTS) {
-    await passwordResetRepository.invalidateRequest(request.id);
-    throw invalidCode();
-  }
+    if (request.attempts >= env.RESET_CODE_MAX_ATTEMPTS) {
+      await passwordResetRepository.invalidateRequest(request.id);
+      return null;
+    }
 
-  if (!safeEqualHex(hmac(code), request.code_hash)) {
-    const attempts = await passwordResetRepository.recordFailedAttempt(request.id);
-    if (attempts >= env.RESET_CODE_MAX_ATTEMPTS) await passwordResetRepository.invalidateRequest(request.id);
+    if (!safeEqualHex(hmac(code), request.code_hash)) {
+      const attempts = await passwordResetRepository.recordFailedAttempt(request.id);
+      if (attempts >= env.RESET_CODE_MAX_ATTEMPTS) await passwordResetRepository.invalidateRequest(request.id);
+      await writeAudit({
+        userId: user.id,
+        action: 'auth.reset_code_failed',
+        entityType: 'user',
+        entityId: user.id,
+        ip,
+        userAgent: context.userAgent ?? null,
+        metadata: { attempts, exhausted: attempts >= env.RESET_CODE_MAX_ATTEMPTS },
+      });
+      return null;
+    }
+
+    const resetToken = randomBytes(32).toString('base64url');
+    const expiresInSeconds = env.RESET_CODE_TTL_MINUTES * 60;
+    await passwordResetRepository.markVerified(request.id, sha256(resetToken), new Date(Date.now() + expiresInSeconds * 1000));
+
     await writeAudit({
       userId: user.id,
-      action: 'auth.reset_code_failed',
+      action: 'auth.reset_code_verified',
       entityType: 'user',
       entityId: user.id,
       ip,
       userAgent: context.userAgent ?? null,
-      metadata: { attempts, exhausted: attempts >= env.RESET_CODE_MAX_ATTEMPTS },
     });
-    throw invalidCode();
-  }
 
-  const resetToken = randomBytes(32).toString('base64url');
-  const expiresInSeconds = env.RESET_CODE_TTL_MINUTES * 60;
-  await passwordResetRepository.markVerified(request.id, sha256(resetToken), new Date(Date.now() + expiresInSeconds * 1000));
-
-  await writeAudit({
-    userId: user.id,
-    action: 'auth.reset_code_verified',
-    entityType: 'user',
-    entityId: user.id,
-    ip,
-    userAgent: context.userAgent ?? null,
+    return { resetToken, expiresInSeconds };
   });
-
-  return { resetToken, expiresInSeconds };
+  if (!verified) throw invalidCode();
+  return verified;
 }
 
 /* ── step 3: set the new password ────────────────────────────────────────── */
@@ -179,6 +187,7 @@ export async function resetPassword(resetToken: string, newPassword: string, con
 
   // Validate before consuming, so a weak password does not burn the token…
   const preview = await withTransaction(async (client) => {
+    await client.query('SELECT id FROM users WHERE id = (SELECT user_id FROM password_reset_requests WHERE reset_token_hash = $1) FOR UPDATE', [tokenHash]);
     const claimed = await passwordResetRepository.consumeByResetToken(tokenHash, client);
     if (!claimed) return null;
     const user = await userRepository.findUserById(claimed.user_id);
@@ -192,8 +201,23 @@ export async function resetPassword(resetToken: string, newPassword: string, con
         ...(await passwordResetRepository.recentPasswordHashes(user.id, env.PASSWORD_HISTORY_DEPTH)),
       ],
     });
+    const passwordHash = await hashPassword(newPassword);
+    await userRepository.updatePasswordHash(user.id, passwordHash); // also clears temporary-password state
+    await passwordResetRepository.rememberPassword(user.id, user.password_hash, env.PASSWORD_HISTORY_DEPTH);
+    await passwordResetRepository.invalidateOpenRequests(user.id);
+    await userRepository.clearLoginLock(user.id);
+    const revokedSessions = await tokenRepository.revokeAllUserTokens(user.id);
+
+    await writeAudit({
+      userId: user.id,
+      action: 'auth.password_reset',
+      entityType: 'user',
+      entityId: user.id,
+      ip,
+      userAgent: context.userAgent ?? null,
+      metadata: { revokedSessions },
+    });
     return user;
-    // …because any throw above rolls the consume back.
   });
 
   if (!preview) {
@@ -203,23 +227,6 @@ export async function resetPassword(resetToken: string, newPassword: string, con
       message: 'This reset session has expired or was already used. Start again from "Forgot password".',
     });
   }
-
-  const passwordHash = await hashPassword(newPassword);
-  await userRepository.updatePasswordHash(preview.id, passwordHash); // also clears temporary-password state
-  await passwordResetRepository.rememberPassword(preview.id, preview.password_hash, env.PASSWORD_HISTORY_DEPTH);
-  await passwordResetRepository.invalidateOpenRequests(preview.id);
-  await userRepository.clearLoginLock(preview.id);
-  const revokedSessions = await tokenRepository.revokeAllUserTokens(preview.id);
-
-  await writeAudit({
-    userId: preview.id,
-    action: 'auth.password_reset',
-    entityType: 'user',
-    entityId: preview.id,
-    ip,
-    userAgent: context.userAgent ?? null,
-    metadata: { revokedSessions },
-  });
 
   sendInBackground(passwordChangedEmail({ fullName: preview.full_name, email: preview.email, when: new Date(), ip }));
 }

@@ -65,10 +65,7 @@ export function LoginPage() {
       <main className="flex items-center justify-center bg-white px-6 py-12">
         <div className="w-full max-w-sm">
           {/* Client logo, in real-time 3D: turns gently and follows the pointer. */}
-          <ChemieLogo3D variant="lockup" className="mx-auto mb-8 h-44 w-full max-w-[280px]" />
-
-          <h2 className="text-2xl font-semibold tracking-tight text-ink-900">Sign in to your account</h2>
-          <p className="mb-8 mt-1.5 text-sm text-ink-500">Use the credentials issued by your plant administrator.</p>
+          <ChemieLogo3D variant="lockup" className="mx-auto mb-6 h-32 w-full sm:mb-8 sm:h-44 max-w-[280px]" />
 
           <LoginForm />
 

@@ -16,8 +16,8 @@ import { fetchSession } from './session';
 
 export type SessionStatus = 'restoring' | 'authenticated' | 'anonymous';
 
-/** `expired`: the server refused the session; `idle`: inactivity timeout; `everywhere`: signed out on all devices. */
-export type SessionEndReason = 'expired' | 'idle' | 'everywhere';
+/** `expired`: the server refused the session; `idle`: inactivity timeout; `everywhere`: signed out on all devices; `email`: own e-mail changed. */
+export type SessionEndReason = 'expired' | 'idle' | 'everywhere' | 'email';
 
 export interface AuthState {
   accessToken: string | null;

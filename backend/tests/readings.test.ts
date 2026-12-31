@@ -386,6 +386,10 @@ describe('immutability and correction', () => {
 
     expect(updated.status).toBe(200);
     expect(updated.body.data.notes).toBe('Corrected turbidity entry');
+    const url = BASE + '/readings/' + created.body.data.id;
+    const finalize = await request(app).patch(url).set('authorization', 'Bearer ' + token).send({ status: 'final' });
+    expect(finalize.body.data.status).toBe('final');
+    expect((await request(app).patch(url).set('authorization', 'Bearer ' + token).send({ notes: 'late edit' })).status).toBe(409);
   });
 
   it('voids a final reading with a reason and keeps the record', async () => {

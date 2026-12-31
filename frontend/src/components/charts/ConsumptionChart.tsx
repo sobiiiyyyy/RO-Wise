@@ -10,18 +10,25 @@ const PALETTE = categorical;
 const shortDate = (value: string) =>
   new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-/** Stacked daily chemical consumption with glowing gradients and toggleable series. */
+/** Daily chemical consumption. Not stacked: products are measured in kg or L, which do not add up. */
 export function ConsumptionChart({ data, height = 260 }: { data: ConsumptionSeries; height?: number }) {
   const [focus, setFocus] = useState<string | null>(null);
 
+  // Today reads zero until someone logs it, which drew a cliff at the end of every line.
+  const points = useMemo(() => {
+    const last = data.points.at(-1);
+    const logged = last && data.series.some((entry) => (last.values[entry.chemicalId] ?? 0) > 0);
+    return logged ? data.points : data.points.slice(0, -1);
+  }, [data]);
+
   const rows = useMemo(
     () =>
-      data.points.map((point) => {
+      points.map((point) => {
         const row: Record<string, number | string> = { date: point.date };
         for (const entry of data.series) row[entry.name] = point.values[entry.chemicalId] ?? 0;
         return row;
       }),
-    [data]
+    [data, points]
   );
   const units = Object.fromEntries(data.series.map((entry) => [entry.name, entry.unit]));
 
@@ -39,6 +46,7 @@ export function ConsumptionChart({ data, height = 260 }: { data: ConsumptionSeri
               onMouseLeave={() => setFocus(null)}
               onFocus={() => setFocus(entry.name)}
               onBlur={() => setFocus(null)}
+              onClick={() => setFocus(entry.name)}
               className={cn(
                 'inline-flex items-center gap-2 rounded-full border border-ink-200 bg-white px-3 py-1 text-xs font-medium text-ink-700 transition-opacity',
                 dimmed && 'opacity-40'
@@ -59,8 +67,8 @@ export function ConsumptionChart({ data, height = 260 }: { data: ConsumptionSeri
                 const colour = PALETTE[index % PALETTE.length] as string;
                 return (
                   <linearGradient key={entry.chemicalId} id={`use-${index}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={colour} stopOpacity={0.55} />
-                    <stop offset="100%" stopColor={colour} stopOpacity={0.05} />
+                    <stop offset="0%" stopColor={colour} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={colour} stopOpacity={0} />
                   </linearGradient>
                 );
               })}
@@ -77,7 +85,6 @@ export function ConsumptionChart({ data, height = 260 }: { data: ConsumptionSeri
                   key={entry.chemicalId}
                   type="monotone"
                   dataKey={entry.name}
-                  stackId="use"
                   stroke={colour}
                   strokeWidth={dimmed ? 1 : 2}
                   strokeOpacity={dimmed ? 0.25 : 1}

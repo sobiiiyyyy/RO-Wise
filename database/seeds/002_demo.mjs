@@ -94,6 +94,11 @@ const READING_COUNT = 16; // one every three days → ~45 days of history
 const round = (value, decimals) => Number(value.toFixed(decimals));
 
 export async function seedDemo(client, { password = DEFAULT_PASSWORD } = {}) {
+  // Accounts can be renamed in the staff panel. Inserting by e-mail again would bring
+  // admin@ro-wise.local back with the published demo password, as a second super admin.
+  const accounts = await client.query('SELECT count(*)::int AS count FROM users');
+  if (accounts.rows[0].count > 0) return { skippedUsers: true };
+
   const random = createRandom(20_261_101);
   const passwordHash = await hash(password, { algorithm: Algorithm.Argon2id });
 

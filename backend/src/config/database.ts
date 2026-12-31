@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { env } from '../config/env.ts';
 import { logger } from '../utils/logger.ts';
@@ -24,11 +25,15 @@ pool.on('error', (error) => {
   logger.error({ err: error }, 'postgres: idle client error');
 });
 
+const transactions = new AsyncLocalStorage<pg.PoolClient>();
+export const currentClient = () => transactions.getStore();
+export const executor = () => currentClient() ?? pool;
+
 export async function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
   text: string,
   params: readonly unknown[] = []
 ): Promise<pg.QueryResult<Row>> {
-  return pool.query<Row>(text, params as unknown[]);
+  return executor().query<Row>(text, params as unknown[]);
 }
 
 /**
@@ -36,10 +41,12 @@ export async function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
  * reading (header without items) must never reach the database.
  */
 export async function withTransaction<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const existing = currentClient();
+  if (existing) return fn(existing);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const result = await fn(client);
+    const result = await transactions.run(client, () => fn(client));
     await client.query('COMMIT');
     return result;
   } catch (error) {

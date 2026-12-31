@@ -1,3 +1,4 @@
+import { withTransaction } from '../config/database.ts';
 import type {
   Chemical,
   ChemicalListQuery,
@@ -33,60 +34,66 @@ export async function getChemical(actor: Actor, id: string): Promise<Chemical> {
 }
 
 export async function createChemical(actor: Actor, input: CreateChemicalInput): Promise<Chemical> {
-  assertPermission(actor, 'chemical:manage');
+  return withTransaction(async () => {
+    assertPermission(actor, 'chemical:manage');
 
-  if (await chemicalRepository.codeExists(input.code)) {
-    throw conflict(`A chemical with code ${input.code} already exists`);
-  }
+    if (await chemicalRepository.codeExists(input.code)) {
+      throw conflict(`A chemical with code ${input.code} already exists`);
+    }
 
-  const created = await chemicalRepository.createChemical(input, actor.userId);
-  await writeAudit({
-    userId: actor.userId,
-    action: 'chemical.created',
-    entityType: 'chemical',
-    entityId: created.id,
-    metadata: { code: input.code, name: input.name },
+    const created = await chemicalRepository.createChemical(input, actor.userId);
+    await writeAudit({
+      userId: actor.userId,
+      action: 'chemical.created',
+      entityType: 'chemical',
+      entityId: created.id,
+      metadata: { code: input.code, name: input.name },
+    });
+
+    const chemical = await chemicalRepository.findChemicalById(created.id);
+    if (!chemical) throw new AppError({ status: 500, code: 'INTERNAL_ERROR', message: 'Chemical vanished' });
+    return chemical;
   });
-
-  const chemical = await chemicalRepository.findChemicalById(created.id);
-  if (!chemical) throw new AppError({ status: 500, code: 'INTERNAL_ERROR', message: 'Chemical vanished' });
-  return chemical;
 }
 
 export async function updateChemical(actor: Actor, id: string, input: UpdateChemicalInput): Promise<Chemical> {
-  assertPermission(actor, 'chemical:manage');
-  const current = await getChemical(actor, id);
+  return withTransaction(async () => {
+    assertPermission(actor, 'chemical:manage');
+    const current = await getChemical(actor, id);
 
-  if (input.code !== undefined && (await chemicalRepository.codeExists(input.code, id))) {
-    throw conflict(`A chemical with code ${input.code} already exists`);
-  }
+    if (input.code !== undefined && (await chemicalRepository.codeExists(input.code, id))) {
+      throw conflict(`A chemical with code ${input.code} already exists`);
+    }
 
-  // The dose range is validated as a pair, so a partial update must be checked against
-  // the stored half too.
-  const min = input.doseMinMgL ?? current.doseMinMgL;
-  const max = input.doseMaxMgL ?? current.doseMaxMgL;
-  if (min !== null && max !== null && min > max) {
-    throw new AppError({
-      status: 422,
-      code: 'VALIDATION_FAILED',
-      message: 'Minimum dose cannot exceed maximum dose',
-      details: [{ path: 'doseMinMgL', message: 'Minimum dose cannot exceed maximum dose' }],
+    // The dose range is validated as a pair, so a partial update must be checked against
+    // the stored half too.
+    const min = input.doseMinMgL ?? current.doseMinMgL;
+    const max = input.doseMaxMgL ?? current.doseMaxMgL;
+    if (min !== null && max !== null && min > max) {
+      throw new AppError({
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        message: 'Minimum dose cannot exceed maximum dose',
+        details: [{ path: 'doseMinMgL', message: 'Minimum dose cannot exceed maximum dose' }],
+      });
+    }
+
+    await chemicalRepository.updateChemical(id, input);
+    await writeAudit({
+      userId: actor.userId,
+      action: input.isActive === false ? 'chemical.deactivated' : 'chemical.updated',
+      entityType: 'chemical',
+      entityId: id,
+      metadata: { fields: Object.keys(input) },
     });
-  }
 
-  await chemicalRepository.updateChemical(id, input);
-  await writeAudit({
-    userId: actor.userId,
-    action: input.isActive === false ? 'chemical.deactivated' : 'chemical.updated',
-    entityType: 'chemical',
-    entityId: id,
-    metadata: { fields: Object.keys(input) },
+    return getChemical(actor, id);
   });
-
-  return getChemical(actor, id);
 }
 
 /** Soft delete: ledgers keep pointing at the product, so it is deactivated, never removed. */
 export async function deactivateChemical(actor: Actor, id: string): Promise<Chemical> {
-  return updateChemical(actor, id, { isActive: false });
+  return withTransaction(async () => {
+    return updateChemical(actor, id, { isActive: false });
+  });
 }

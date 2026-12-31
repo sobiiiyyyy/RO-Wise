@@ -10,7 +10,7 @@ Rehearse it once end to end before the evaluation.
 ```powershell
 cd "C:\dev\RO-Wise"
 npm run db:up          # PostgreSQL (not a Windows service — it does not auto-start)
-npm run db:seed        # restores the demo dataset if a previous run changed it
+npm run db:reset       # optional: wipes everything and restores the demo dataset and accounts
 npm run dev            # API :4000 + web :5173
 node scripts/doctor.mjs # optional: 13/13 proves the environment
 ```
@@ -22,6 +22,16 @@ Open <http://localhost:5173>. Accounts (all use `RoWise@2026`):
 | `manager@ro-wise.local` | Manager User — plant manager of both plants | 2 plants |
 | `operator@ro-wise.local` | Operator User — operator of RW-KHI-01 | 1 plant |
 | `admin@ro-wise.local` | Admin User — super admin | everything |
+
+**Every sign-in asks for a 6-digit code.** Accounts on `@ro-wise.local` get no e-mail; read the code on
+the PC (use the address you are signing in with):
+
+```powershell
+Get-Content "$env:USERPROFILE\.ro-wise-demo-mail\manager@ro-wise.local.txt"
+```
+
+Accounts with a real address get it by e-mail. Test that first with `npm run mail:test -- you@example.com`.
+Change any address in **Staff → Edit**, or your own in **Staff → Change e-mail**.
 
 ---
 

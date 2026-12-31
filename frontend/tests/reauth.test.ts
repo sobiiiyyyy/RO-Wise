@@ -110,7 +110,8 @@ describe('baseQueryWithReauth', () => {
     const store = createStore(expiredState);
     const result = await store.dispatch(healthApi.endpoints.getHealth.initiate());
 
-    expect(result.isError).toBe(true);
+    expect(result.isUninitialized).toBe(true);
+    expect(healthApi.endpoints.getHealth.select()(store.getState()).data).toBeUndefined();
     expect(store.getState().auth.status).toBe('anonymous');
     expect(store.getState().auth.accessToken).toBeNull();
 

@@ -1,2 +1,8 @@
 /** Staff-account administration validators (schemas shared with the frontend). */
-export { createUserSchema, updateUserSchema, userListQuerySchema } from '@ro-wise/shared';
+export {
+  createUserSchema,
+  requestEmailChangeSchema,
+  updateUserSchema,
+  userListQuerySchema,
+  verifyEmailChangeSchema,
+} from '@ro-wise/shared';

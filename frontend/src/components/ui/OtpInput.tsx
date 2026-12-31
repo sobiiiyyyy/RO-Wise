@@ -44,9 +44,13 @@ export function OtpInput({ length, value, onChange, onComplete, invalid = false,
     const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
     if (!pasted) return;
     event.preventDefault();
-    onChange(pasted);
-    refs.current[Math.min(pasted.length, length - 1)]?.focus();
-    if (pasted.length === length) onComplete?.(pasted);
+    fill(pasted);
+  }
+
+  function fill(code: string) {
+    onChange(code);
+    refs.current[Math.min(code.length, length - 1)]?.focus();
+    if (code.length === length) onComplete?.(code);
   }
 
   return (
@@ -60,14 +64,19 @@ export function OtpInput({ length, value, onChange, onComplete, invalid = false,
           aria-label={`${label} digit ${index + 1}`}
           inputMode="numeric"
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
-          maxLength={1}
           disabled={disabled}
           value={digit}
           autoFocus={index === 0}
           onPaste={onPaste}
           onKeyDown={(event) => onKeyDown(index, event)}
           onChange={(event) => {
-            const char = event.target.value.replace(/\D/g, '').slice(-1);
+            const typed = event.target.value.replace(/\D/g, '');
+            // Phone autofill drops the whole code into one box.
+            if (typed.length > 2) {
+              fill(typed.slice(0, length));
+              return;
+            }
+            const char = typed.slice(-1);
             setAt(index, char);
             if (char && index < length - 1) refs.current[index + 1]?.focus();
           }}

@@ -80,6 +80,10 @@ export interface AuthUser {
   mustChangePassword: boolean;
 }
 
+export interface LoginChallenge { challengeId: string; delivery: 'email' | 'local' }
+export const verifyLoginSchema = z.object({ challengeId: z.uuid(), code: z.string().regex(/^\d{6}$/) });
+export type VerifyLoginInput = z.infer<typeof verifyLoginSchema>;
+
 export interface LoginResponse {
   accessToken: string;
   /** Seconds until the access token expires; the client schedules a silent refresh from this. */

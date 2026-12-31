@@ -7,7 +7,7 @@ import {
   type ReadingStatus,
   type SamplePoint,
 } from '@ro-wise/shared';
-import { useHasPermission } from '@/features/auth/hooks';
+import { usePlantAccess } from '@/features/auth/hooks';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -51,8 +51,10 @@ export function ReadingsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | undefined>(undefined);
 
-  const canCreate = useHasPermission('reading:create');
+  const canAtPlant = usePlantAccess();
   const plants = plantsData?.items ?? [];
+  const writablePlants = plants.filter(plant => canAtPlant(plant.id, 'reading:create'));
+  const canCreate = writablePlants.length > 0;
   const readings = data?.items ?? [];
 
   return (
@@ -73,7 +75,7 @@ export function ReadingsPage() {
 
       {/* Widths live on wrappers: the Select primitive is w-full. */}
       <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-white p-2 shadow-soft">
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <Select
             aria-label="Filter by plant"
             className="text-[13px]"
@@ -89,7 +91,7 @@ export function ReadingsPage() {
           </Select>
         </div>
 
-        <div className="w-48">
+        <div className="w-full sm:w-48">
           <Select
             aria-label="Filter by sample point"
             className="text-[13px]"
@@ -105,7 +107,7 @@ export function ReadingsPage() {
           </Select>
         </div>
 
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <Select
             aria-label="Filter by status"
             className="text-[13px]"
@@ -155,7 +157,7 @@ export function ReadingsPage() {
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[820px]">
+            <table className="data-table lg:min-w-[820px]">
               <thead>
                 <tr>
                   <th>Sampled</th>
@@ -173,16 +175,16 @@ export function ReadingsPage() {
                 {readings.map((reading) => (
                   <tr key={reading.id}>
                     <td className="num whitespace-nowrap text-[13px] text-ink-700">{formatDateTime(reading.sampledAt)}</td>
-                    <td>
+                    <td data-label="Plant">
                       <p className="text-[13px] font-medium text-ink-900">{reading.plantName}</p>
                       <p className="text-[11px] text-ink-500">{reading.plantCode}</p>
                     </td>
-                    <td className="text-[13px] text-ink-700">{SAMPLE_POINT_LABELS[reading.samplePoint]}</td>
-                    <td>
+                    <td data-label="Sample point" className="text-[13px] text-ink-700">{SAMPLE_POINT_LABELS[reading.samplePoint]}</td>
+                    <td data-label="Status">
                       <StatusPill label={READING_STATUS_LABELS[reading.status]} tone={STATUS_TONE[reading.status]} />
                     </td>
-                    <td className="num text-right text-[13px] text-ink-700">{reading.itemCount}</td>
-                    <td className="text-[13px] text-ink-700">{reading.recordedBy.fullName}</td>
+                    <td data-label="Params" className="num text-right text-[13px] text-ink-700">{reading.itemCount}</td>
+                    <td data-label="Recorded by" className="text-[13px] text-ink-700">{reading.recordedBy.fullName}</td>
                     <td className="text-right">
                       <button
                         type="button"
@@ -204,8 +206,8 @@ export function ReadingsPage() {
 
       <ReadingFormModal
         open={formOpen}
-        plants={plants}
-        defaultPlantId={plantId || undefined}
+        plants={writablePlants}
+        defaultPlantId={canAtPlant(plantId, 'reading:create') ? plantId : writablePlants[0]?.id}
         onClose={() => setFormOpen(false)}
       />
 

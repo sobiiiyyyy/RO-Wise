@@ -1,3 +1,4 @@
+import { signIn } from './helpers/login.ts';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
@@ -77,7 +78,7 @@ describe('forgot password — request', () => {
 describe('forgot password — verify and reset', () => {
   it('walks the full flow and ends every existing session', async () => {
     await user();
-    const login = await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'staff@example.com', password: PASSWORD });
     const oldAccess = login.body.data.accessToken as string;
     const oldCookie = cookiesOf(login);
 
@@ -92,8 +93,8 @@ describe('forgot password — verify and reset', () => {
     expect(reset.status).toBe(200);
 
     expect(outbox.at(-1)?.subject).toMatch(/password was changed/i);
-    expect((await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD })).status).toBe(401);
-    expect((await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: NEW_PASSWORD })).status).toBe(200);
+    expect((await signIn(app, { email: 'staff@example.com', password: PASSWORD })).status).toBe(401);
+    expect((await signIn(app, { email: 'staff@example.com', password: NEW_PASSWORD })).status).toBe(200);
 
     // The access token issued before the reset is dead immediately, not in 15 minutes.
     const me = await request(app).get(`${BASE}/me`).set('authorization', `Bearer ${oldAccess}`);
@@ -158,7 +159,7 @@ describe('forgot password — verify and reset', () => {
 describe('session hardening', () => {
   it('times out a refresh token unused beyond the idle window', async () => {
     await user();
-    const login = await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'staff@example.com', password: PASSWORD });
     await pool.query("UPDATE refresh_tokens SET created_at = now() - interval '2 hours'");
     const refreshed = await request(app).post(`${BASE}/refresh`).set('Cookie', cookiesOf(login));
     expect(refreshed.status).toBe(401);
@@ -167,8 +168,8 @@ describe('session hardening', () => {
 
   it('signs out every device on request', async () => {
     await user();
-    const a = await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD });
-    const b = await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD });
+    const a = await signIn(app, { email: 'staff@example.com', password: PASSWORD });
+    const b = await signIn(app, { email: 'staff@example.com', password: PASSWORD });
     const response = await request(app).post(`${BASE}/logout-all`).set('authorization', `Bearer ${a.body.data.accessToken}`);
     expect(response.status).toBe(200);
     expect(response.body.data.revokedSessions).toBeGreaterThanOrEqual(2);
@@ -178,14 +179,14 @@ describe('session hardening', () => {
   it('e-mails the owner when the account locks', async () => {
     await user();
     for (let i = 0; i < 5; i += 1) {
-      await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: 'WrongPassword1' });
+      await signIn(app, { email: 'staff@example.com', password: 'WrongPassword1' });
     }
     expect(outbox.at(-1)?.subject).toMatch(/account locked/i);
   });
 
   it('blocks a guessable password on change', async () => {
     await user();
-    const login = await request(app).post(`${BASE}/login`).send({ email: 'staff@example.com', password: PASSWORD });
+    const login = await signIn(app, { email: 'staff@example.com', password: PASSWORD });
     const response = await request(app)
       .patch(`${BASE}/password`)
       .set('authorization', `Bearer ${login.body.data.accessToken}`)

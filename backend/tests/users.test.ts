@@ -1,3 +1,4 @@
+import { signIn } from './helpers/login.ts';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
@@ -107,7 +108,7 @@ describe('first sign-in', () => {
     await request(app).post('/api/v1/users').set(auth).send({ email: 'staff@example.com', fullName: 'Staff Member' });
     const temporary = passwordFromMail();
 
-    const login = await request(app).post('/api/v1/auth/login').send({ email: 'staff@example.com', password: temporary });
+    const login = await signIn(app, { email: 'staff@example.com', password: temporary });
     expect(login.status).toBe(200);
     expect(login.body.data.user.mustChangePassword).toBe(true);
     const bearer = { authorization: `Bearer ${login.body.data.accessToken}` };
@@ -123,7 +124,7 @@ describe('first sign-in', () => {
       .send({ currentPassword: temporary, newPassword: NEW_PASSWORD });
     expect(changed.status).toBe(200);
 
-    const again = await request(app).post('/api/v1/auth/login').send({ email: 'staff@example.com', password: NEW_PASSWORD });
+    const again = await signIn(app, { email: 'staff@example.com', password: NEW_PASSWORD });
     expect(again.body.data.user.mustChangePassword).toBe(false);
     const plants = await request(app).get('/api/v1/plants').set('authorization', `Bearer ${again.body.data.accessToken}`);
     expect(plants.status).toBe(200);
@@ -134,7 +135,7 @@ describe('first sign-in', () => {
     await request(app).post('/api/v1/users').set(auth).send({ email: 'late@example.com', fullName: 'Late Starter' });
     await pool.query("UPDATE users SET temp_password_expires_at = now() - interval '1 minute' WHERE email = 'late@example.com'");
 
-    const login = await request(app).post('/api/v1/auth/login').send({ email: 'late@example.com', password: passwordFromMail() });
+    const login = await signIn(app, { email: 'late@example.com', password: passwordFromMail() });
     expect(login.status).toBe(401);
     expect(login.body.error.code).toBe('CREDENTIALS_EXPIRED');
   });
@@ -152,15 +153,15 @@ describe('managing accounts', () => {
     const second = passwordFromMail();
     expect(second).not.toBe(first);
 
-    expect((await request(app).post('/api/v1/auth/login').send({ email: 'r@example.com', password: first })).status).toBe(401);
-    expect((await request(app).post('/api/v1/auth/login').send({ email: 'r@example.com', password: second })).status).toBe(200);
+    expect((await signIn(app, { email: 'r@example.com', password: first })).status).toBe(401);
+    expect((await signIn(app, { email: 'r@example.com', password: second })).status).toBe(200);
   });
 
   it('deactivates an account and blocks its next request', async () => {
     const { auth } = await admin();
     const created = await request(app).post('/api/v1/users').set(auth).send({ email: 'd@example.com', fullName: 'Leaving Soon' });
     const id = created.body.data.user.id as string;
-    const login = await request(app).post('/api/v1/auth/login').send({ email: 'd@example.com', password: passwordFromMail() });
+    const login = await signIn(app, { email: 'd@example.com', password: passwordFromMail() });
 
     const response = await request(app).patch(`/api/v1/users/${id}`).set(auth).send({ status: 'inactive' });
     expect(response.status).toBe(200);
@@ -187,5 +188,120 @@ describe('managing accounts', () => {
     expect(list.status).toBe(200);
     expect(list.body.meta.total).toBe(1);
     expect(list.body.data[0].plants[0]).toMatchObject({ code: 'RW-C', role: 'engineer' });
+  });
+});
+
+describe('changing a staff e-mail', () => {
+  it('moves sign-in and codes to the new address, ends sessions and tells both mailboxes', async () => {
+    const { auth } = await admin();
+    const staff = await createTestUser({ email: 'old@example.com', passwordHash, fullName: 'Shift Lead' });
+    const session = await signIn(app, { email: 'old@example.com', password: PASSWORD });
+    const cookie = session.headers['set-cookie'] as unknown as string[];
+    // A reset code already in the old mailbox must not survive the change.
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'old@example.com' });
+    const resetCode = outbox.at(-1)?.text.match(/code is: (\d{6})/)?.[1];
+
+    const response = await request(app).patch(`/api/v1/users/${staff.id}`).set(auth).send({ email: 'New.Hire@Example.com' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.email).toBe('new.hire@example.com');
+
+    const notices = outbox.filter((mail) => mail.subject.includes('sign-in e-mail was changed')).map((mail) => mail.to);
+    expect(notices.sort()).toEqual(['new.hire@example.com', 'old@example.com']);
+
+    expect((await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(401);
+    expect((await request(app).post('/api/v1/auth/login').send({ email: 'old@example.com', password: PASSWORD })).status).toBe(401);
+    expect(
+      (await request(app).post('/api/v1/auth/forgot-password/verify').send({ email: 'new.hire@example.com', code: resetCode })).status
+    ).toBe(400);
+    expect((await signIn(app, { email: 'new.hire@example.com', password: PASSWORD })).status).toBe(200);
+    expect(outbox.at(-1)?.to).toBe('new.hire@example.com');
+
+    const audit = await pool.query("SELECT metadata FROM audit_logs WHERE action = 'user.email_changed'");
+    expect(audit.rows[0].metadata).toMatchObject({ from: 'old@example.com', to: 'new.hire@example.com' });
+  });
+
+  it('voids a sign-in code that was sent to the old address', async () => {
+    const { auth } = await admin();
+    const staff = await createTestUser({ email: 'old@example.com', passwordHash });
+    const start = await request(app).post('/api/v1/auth/login').send({ email: 'old@example.com', password: PASSWORD });
+    const code = outbox.at(-1)?.text.match(/code is: (\d{6})/)?.[1];
+    await request(app).patch(`/api/v1/users/${staff.id}`).set(auth).send({ email: 'new@example.com' });
+    const verify = await request(app).post('/api/v1/auth/login/verify').send({ challengeId: start.body.data.challengeId, code });
+    expect(verify.status).toBe(401);
+  });
+
+  it('rejects an address in use or malformed, and leaves an unchanged one alone', async () => {
+    const { user, auth } = await admin();
+    const staff = await createTestUser({ email: 'staff@example.com', passwordHash });
+    const url = `/api/v1/users/${staff.id}`;
+    expect((await request(app).patch(url).set(auth).send({ email: user.email.toUpperCase() })).status).toBe(409);
+    expect((await request(app).patch(url).set(auth).send({ email: 'not-an-address' })).status).toBe(422);
+    expect((await request(app).patch(url).set(auth).send({ email: 'staff@example.com', fullName: 'Renamed' })).status).toBe(200);
+    expect(outbox).toHaveLength(0);
+  });
+
+  it('is refused for plant managers', async () => {
+    const manager = await createTestUser({ email: 'mgr@example.com', passwordHash });
+    const token = await signAccessToken({ subject: manager.id, email: manager.email, role: 'user' });
+    const auth = { authorization: `Bearer ${token}` };
+    expect((await request(app).patch(`/api/v1/users/${manager.id}`).set(auth).send({ email: 'x@example.com' })).status).toBe(403);
+    expect(
+      (await request(app).post('/api/v1/users/me/email').set(auth).send({ newEmail: 'x@example.com', currentPassword: PASSWORD })).status
+    ).toBe(403);
+  });
+});
+
+describe('changing your own e-mail', () => {
+  const start = (auth: Record<string, string>, newEmail = 'owner@example.org', currentPassword = PASSWORD) =>
+    request(app).post('/api/v1/users/me/email').set(auth).send({ newEmail, currentPassword });
+  const confirm = (auth: Record<string, string>, body: { challengeId: string; code: string | undefined }) =>
+    request(app).post('/api/v1/users/me/email/verify').set(auth).send(body);
+  const mailedCode = () => outbox.at(-1)?.text.match(/address is: (\d{6})/)?.[1];
+
+  it('changes only after the code sent to the new address is entered', async () => {
+    const { user, auth } = await admin();
+    expect((await request(app).patch(`/api/v1/users/${user.id}`).set(auth).send({ email: 'owner@example.org' })).status).toBe(409);
+
+    const challenge = await start(auth);
+    expect(challenge.status).toBe(200);
+    expect(outbox.at(-1)?.to).toBe('owner@example.org');
+    expect(JSON.stringify(challenge.body)).not.toContain(mailedCode());
+    const before = await pool.query('SELECT email FROM users WHERE id = $1', [user.id]);
+    expect(before.rows[0].email).toBe('admin@example.com');
+
+    const done = await confirm(auth, { challengeId: challenge.body.data.challengeId, code: mailedCode() });
+    expect(done.status).toBe(200);
+    expect(done.body.data.email).toBe('owner@example.org');
+    expect((await signIn(app, { email: 'owner@example.org', password: PASSWORD })).status).toBe(200);
+    expect((await request(app).post('/api/v1/auth/login').send({ email: 'admin@example.com', password: PASSWORD })).status).toBe(401);
+  });
+
+  it('needs the current password and a free address', async () => {
+    const { auth } = await admin();
+    await createTestUser({ email: 'taken@example.com', passwordHash });
+    expect((await start(auth, 'owner@example.org', 'WrongPassword123')).status).toBe(400);
+    expect((await start(auth, 'taken@example.com')).status).toBe(409);
+    expect((await start(auth, 'admin@example.com')).status).toBe(409);
+    expect(outbox).toHaveLength(0);
+  });
+
+  it('stops accepting the code after five wrong attempts', async () => {
+    const { auth } = await admin();
+    const challengeId = (await start(auth)).body.data.challengeId as string;
+    const code = mailedCode();
+    const wrong = code === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i += 1) expect((await confirm(auth, { challengeId, code: wrong })).status).toBe(400);
+    expect((await confirm(auth, { challengeId, code })).status).toBe(400);
+  });
+
+  it('refuses an expired code and an address taken in the meantime', async () => {
+    const { auth } = await admin();
+    let challengeId = (await start(auth)).body.data.challengeId as string;
+    await pool.query("UPDATE email_change_requests SET expires_at = now() - interval '1 second'");
+    expect((await confirm(auth, { challengeId, code: mailedCode() })).status).toBe(400);
+
+    challengeId = (await start(auth)).body.data.challengeId as string;
+    await createTestUser({ email: 'owner@example.org', passwordHash });
+    expect((await confirm(auth, { challengeId, code: mailedCode() })).status).toBe(409);
   });
 });

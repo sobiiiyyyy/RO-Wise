@@ -1,3 +1,7 @@
+import { mkdir, writeFile, rename } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.ts';
 import { logger } from '../utils/logger.ts';
@@ -43,14 +47,27 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
+export function localDemoMail(email: string) {
+  return env.NODE_ENV === 'development' && /^[a-z0-9_-]+@ro-wise\.local$/i.test(email);
+}
+
 export async function sendMail(mail: OutgoingMail): Promise<MailOutcome> {
   if (env.isTest) {
     outbox.push(mail);
     return { status: 'sent' };
   }
-  if (!env.SMTP_HOST) return { status: 'disabled' };
-
   try {
+    if (localDemoMail(mail.to)) {
+      const directory = join(homedir(), '.ro-wise-demo-mail');
+      const file = join(directory, mail.to.toLowerCase() + '.txt');
+      const temp = file + '.' + randomUUID();
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await writeFile(temp, mail.subject + '\n\n' + mail.text, { mode: 0o600 });
+      await rename(temp, file);
+      return { status: 'sent' };
+    }
+    if (!env.SMTP_HOST) return { status: 'disabled' };
+
     await getTransporter().sendMail({
       from: env.MAIL_FROM ?? `RO-Wise <${env.SMTP_USER ?? 'no-reply@localhost'}>`,
       to: mail.to,
@@ -58,7 +75,7 @@ export async function sendMail(mail: OutgoingMail): Promise<MailOutcome> {
       text: mail.text,
       html: mail.html,
     });
-    logger.info({ to: mail.to, subject: mail.subject }, 'mail sent');
+    logger.info({ to: mail.to }, 'mail sent');
     return { status: 'sent' };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'unknown error';
@@ -182,6 +199,68 @@ export function resetCodeEmail(input: { fullName: string; email: string; code: s
      <p style="margin:0;font-size:12px;color:#6a757a">Didn&rsquo;t ask for this? Ignore this e-mail &mdash; your password has not changed. Never share this code; RO-Wise staff will never ask for it.</p>`
   );
   return { to: input.email, subject: `${input.code} is your RO-Wise verification code`, text, html };
+}
+
+const codeBlock = (code: string) =>
+  `<p style="margin:0 0 18px;font-family:Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:.35em;color:#04191f;background:#eef8f8;border:1px solid #a7e8e7;border-radius:10px;padding:14px 18px;text-align:center">${escapeHtml(code)}</p>`;
+
+export function loginCodeEmail(input: { fullName: string; email: string; code: string; minutes: number }): OutgoingMail {
+  const text = [
+    `Hello ${input.fullName},`,
+    '',
+    `Your RO-Wise sign-in verification code is: ${input.code}`,
+    `It expires in ${input.minutes} minutes and works once.`,
+    '',
+    'If you did not try to sign in, change your password: someone else may know it.',
+    'Never share this code. RO-Wise staff will never ask for it.',
+  ].join('\n');
+  const html = frame(
+    'Sign-in code',
+    `<p style="margin:0 0 12px;color:#202b30">Hello ${escapeHtml(input.fullName)},</p>
+     <p style="margin:0 0 18px">Enter this code to finish signing in to RO-Wise:</p>
+     ${codeBlock(input.code)}
+     <p style="margin:0 0 8px">It expires in <strong>${input.minutes} minutes</strong> and works once.</p>
+     <p style="margin:0;font-size:12px;color:#6a757a">Didn&rsquo;t try to sign in? Change your password: someone else may know it. Never share this code; RO-Wise staff will never ask for it.</p>`
+  );
+  return { to: input.email, subject: 'RO-Wise sign-in code', text, html };
+}
+
+export function emailChangeCodeEmail(input: { fullName: string; email: string; code: string; minutes: number }): OutgoingMail {
+  const text = [
+    `Hello ${input.fullName},`,
+    '',
+    `Your code to confirm this e-mail address is: ${input.code}`,
+    `It expires in ${input.minutes} minutes. After you enter it, you will sign in to RO-Wise with ${input.email}.`,
+    '',
+    'If you were not expecting this, ignore this e-mail. Nothing changes without the code.',
+  ].join('\n');
+  const html = frame(
+    'Confirm your e-mail',
+    `<p style="margin:0 0 12px;color:#202b30">Hello ${escapeHtml(input.fullName)},</p>
+     <p style="margin:0 0 18px">Enter this code in RO-Wise to use <strong>${escapeHtml(input.email)}</strong> for signing in:</p>
+     ${codeBlock(input.code)}
+     <p style="margin:0 0 8px">It expires in <strong>${input.minutes} minutes</strong>.</p>
+     <p style="margin:0;font-size:12px;color:#6a757a">Not expecting this? Ignore this e-mail. Nothing changes without the code.</p>`
+  );
+  return { to: input.email, subject: 'Confirm your new RO-Wise e-mail', text, html };
+}
+
+export function emailChangedEmail(input: { to: string; fullName: string; oldEmail: string; newEmail: string }): OutgoingMail {
+  const text = [
+    `Hello ${input.fullName},`,
+    '',
+    `The sign-in e-mail for your RO-Wise account changed from ${input.oldEmail} to ${input.newEmail}.`,
+    'Sign-in codes now go to the new address, and every signed-in session has been signed out.',
+    '',
+    'If you did not expect this, contact your plant administrator immediately.',
+  ].join('\n');
+  const html = frame(
+    'Security notice',
+    `<p style="margin:0 0 12px;color:#202b30">Hello ${escapeHtml(input.fullName)},</p>
+     <p style="margin:0 0 12px">The sign-in e-mail for your RO-Wise account changed from <strong>${escapeHtml(input.oldEmail)}</strong> to <strong>${escapeHtml(input.newEmail)}</strong>. Sign-in codes now go to the new address, and every signed-in session has been signed out.</p>
+     <p style="margin:0;color:#cc262e;font-weight:600">If you did not expect this, contact your plant administrator immediately.</p>`
+  );
+  return { to: input.to, subject: 'Your RO-Wise sign-in e-mail was changed', text, html };
 }
 
 export function passwordChangedEmail(input: { fullName: string; email: string; when: Date; ip: string | null }): OutgoingMail {

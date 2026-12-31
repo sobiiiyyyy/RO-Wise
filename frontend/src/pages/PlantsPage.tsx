@@ -6,7 +6,7 @@ import {
   PLANT_ROLE_LABELS,
   type Plant,
 } from '@ro-wise/shared';
-import { useHasPermission } from '@/features/auth/hooks';
+import { useHasPermission, usePlantAccess } from '@/features/auth/hooks';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -35,8 +35,7 @@ export function PlantsPage() {
   const [membersFor, setMembersFor] = useState<Plant | undefined>(undefined);
 
   const canCreate = useHasPermission('plant:create');
-  const canEdit = useHasPermission('plant:update');
-  const canManageMembers = useHasPermission('plant:members:manage');
+  const canAtPlant = usePlantAccess();
 
   const plants = data?.items ?? [];
 
@@ -67,7 +66,7 @@ export function PlantsPage() {
       />
 
       <div className="flex items-center gap-2">
-        <div className="relative w-full max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400"
             aria-hidden
@@ -117,7 +116,7 @@ export function PlantsPage() {
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[820px]">
+            <table className="data-table lg:min-w-[820px]">
               <thead>
                 <tr>
                   <th>Plant</th>
@@ -140,7 +139,7 @@ export function PlantsPage() {
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-600">
                           <Factory className="h-4 w-4" aria-hidden />
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 lg:min-w-36">
                           <p className="text-[13px] font-semibold text-ink-900">{plant.name}</p>
                           <p className="text-[11px] text-ink-500">
                             {plant.code}
@@ -149,22 +148,22 @@ export function PlantsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="text-[13px] text-ink-700">{FEED_SOURCE_LABELS[plant.feedSource]}</td>
-                    <td className="num text-right text-[13px] text-ink-700">
+                    <td data-label="Feed source" className="text-[13px] text-ink-700">{FEED_SOURCE_LABELS[plant.feedSource]}</td>
+                    <td data-label="Capacity" className="num text-right text-[13px] text-ink-700">
                       {plant.designCapacityM3h !== null ? `${plant.designCapacityM3h} m³/h` : '—'}
                     </td>
-                    <td className="num text-right text-[13px] text-ink-700">
+                    <td data-label="Design recovery" className="num text-right text-[13px] text-ink-700">
                       {plant.designRecoveryPct !== null ? `${plant.designRecoveryPct}%` : '—'}
                     </td>
-                    <td className="text-[12px] text-ink-500">
+                    <td data-label="Configuration" className="text-[12px] text-ink-500">
                       {plant.stages ? `${plant.stages}-stage` : '—'}
                       {plant.vesselsTotal ? ` · ${plant.vesselsTotal} vessels` : ''}
                       {plant.membraneModel ? ` · ${plant.membraneModel}` : ''}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <StatusPill label={PLANT_STATUS_LABELS[plant.status]} tone={STATUS_TONE[plant.status]} />
                     </td>
-                    <td className="text-[13px] text-ink-700">
+                    <td data-label="Your role" className="text-[13px] text-ink-700">
                       {plant.myRole ? PLANT_ROLE_LABELS[plant.myRole] : 'Admin (all plants)'}
                     </td>
                     <td>
@@ -178,7 +177,7 @@ export function PlantsPage() {
                           <Users className="h-3.5 w-3.5" aria-hidden />
                           {plant.memberCount}
                         </button>
-                        {canEdit ? (
+                        {canAtPlant(plant.id, 'plant:update') ? (
                           <button
                             type="button"
                             onClick={() => openEdit(plant)}
@@ -210,7 +209,7 @@ export function PlantsPage() {
       <PlantMembersModal
         plant={membersFor}
         open={Boolean(membersFor)}
-        canManage={canManageMembers}
+        canManage={canAtPlant(membersFor?.id, 'plant:members:manage')}
         onClose={() => setMembersFor(undefined)}
       />
     </div>

@@ -71,6 +71,17 @@ export const plantsApi = api.injectEndpoints({
       providesTags: (_result, _error, plantId) => [{ type: 'Member', id: plantId }],
     }),
 
+    addMember: build.mutation<PlantMember[], { plantId: string; userId: string; role: PlantRole }>({
+      query: ({ plantId, userId, role }) => ({ url: `/plants/${plantId}/members`, method: 'POST', body: { userId, role } }),
+      transformResponse: (response: ApiSuccessBody<PlantMember[]>) => response.data,
+      invalidatesTags: (_result, _error, { plantId }) => [
+        { type: 'Member', id: plantId },
+        { type: 'Plant', id: plantId },
+        { type: 'Plant', id: 'LIST' },
+        { type: 'User', id: 'LIST' },
+      ],
+    }),
+
     updateMemberRole: build.mutation<
       PlantMember[],
       { plantId: string; userId: string; role: PlantRole }
@@ -85,6 +96,7 @@ export const plantsApi = api.injectEndpoints({
         { type: 'Member', id: plantId },
         { type: 'Plant', id: plantId },
         { type: 'Plant', id: 'LIST' },
+        { type: 'User', id: 'LIST' },
       ],
     }),
 
@@ -98,6 +110,7 @@ export const plantsApi = api.injectEndpoints({
         { type: 'Member', id: plantId },
         { type: 'Plant', id: plantId },
         { type: 'Plant', id: 'LIST' },
+        { type: 'User', id: 'LIST' },
       ],
     }),
   }),
@@ -110,6 +123,7 @@ export const {
   useUpdatePlantMutation,
   useArchivePlantMutation,
   useListMembersQuery,
+  useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,
 } = plantsApi;

@@ -38,10 +38,10 @@ npm run setup        # writes .env with generated credentials
 npm run db:init      # downloads (first run), initialises and starts PostgreSQL
 npm run db:migrate   # applies the schema
 npm run db:seed      # loads demo data
-npm run dev          # API on :4000 + web on :5173
+npm run dev          # API, web browser, and the connected Android phone
 ```
 
-Open <http://localhost:5173>.
+For the phone demo, connect one unlocked Android phone by USB and accept the USB debugging prompt before running `npm run dev`. The command opens <http://localhost:5173> on the PC and launches the bundled RO-Wise app on the phone. Keep the terminal open and the cable connected. With no phone attached, the web app and API still start. See [mobile setup](mobile/README.md) for the APK and demo OTP instructions.
 
 If you have no PostgreSQL binaries yet, fetch them first (≈325 MB, once):
 
@@ -58,7 +58,7 @@ tar -xf .tools/pg/postgresql-*-windows-x64-binaries.zip -C .tools/pg
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Ensures the database is running, then starts API + web together |
+| `npm run dev` | Starts the local database, API and web app, and launches RO-Wise on a connected Android phone |
 | `npm run dev:api` / `npm run dev:web` | Start one side only |
 | `npm run db:init` | `initdb`, create role/databases, start the server (idempotent) |
 | `npm run db:up` / `db:down` / `db:status` | Control the database server |

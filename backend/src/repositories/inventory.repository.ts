@@ -9,7 +9,7 @@ import type {
 } from '@ro-wise/shared';
 import { buildPaginationMeta, toOffset } from '@ro-wise/shared';
 import type pg from 'pg';
-import { pool, query } from '../config/database.ts';
+import { executor, query } from '../config/database.ts';
 import {
   toInventoryTransaction,
   toStockItem,
@@ -56,7 +56,7 @@ export async function listStock(plantId: string): Promise<StockItem[]> {
 export async function findStockItem(
   plantId: string,
   chemicalId: string,
-  client: Executor = pool
+  client: Executor = executor()
 ): Promise<StockItem | null> {
   const result = await client.query<StockItemRow>(
     `${STOCK_SELECT} WHERE pc.plant_id = $1 AND pc.chemical_id = $2 ${STOCK_GROUP}`,

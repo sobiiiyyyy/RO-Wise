@@ -1,11 +1,14 @@
 import type {
   ApiSuccessBody,
   CreateUserInput,
+  EmailChangeChallenge,
   IssuedCredentialsResponse,
   ManagedUser,
   PaginationMeta,
+  RequestEmailChangeInput,
   UpdateUserInput,
   UserListQuery,
+  VerifyEmailChangeInput,
 } from '@ro-wise/shared';
 import { api } from '@/app/api';
 
@@ -40,6 +43,16 @@ export const usersApi = api.injectEndpoints({
       invalidatesTags: [{ type: 'User', id: 'LIST' }],
     }),
 
+    requestEmailChange: build.mutation<EmailChangeChallenge, RequestEmailChangeInput>({
+      query: (body) => ({ url: '/users/me/email', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<EmailChangeChallenge>) => response.data,
+    }),
+
+    confirmEmailChange: build.mutation<{ email: string }, VerifyEmailChangeInput>({
+      query: (body) => ({ url: '/users/me/email/verify', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<{ email: string }>) => response.data,
+    }),
+
     resetCredentials: build.mutation<IssuedCredentialsResponse, string>({
       query: (id) => ({ url: `/users/${id}/reset-credentials`, method: 'POST' }),
       transformResponse: (response: ApiSuccessBody<IssuedCredentialsResponse>) => response.data,
@@ -48,5 +61,11 @@ export const usersApi = api.injectEndpoints({
   }),
 });
 
-export const { useListUsersQuery, useCreateUserMutation, useUpdateUserMutation, useResetCredentialsMutation } =
-  usersApi;
+export const {
+  useListUsersQuery,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useResetCredentialsMutation,
+  useRequestEmailChangeMutation,
+  useConfirmEmailChangeMutation,
+} = usersApi;

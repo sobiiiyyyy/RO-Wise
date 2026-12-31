@@ -1,7 +1,7 @@
 import type { PaginationMeta, PlantMembershipSummary, PlantRole, UpdateUserInput, UserListQuery } from '@ro-wise/shared';
 import { buildPaginationMeta, toOffset } from '@ro-wise/shared';
 import type pg from 'pg';
-import { pool, query } from '../config/database.ts';
+import { executor, query } from '../config/database.ts';
 import { USER_UPDATABLE_COLUMNS, type ManagedUserRow } from '../models/user.model.ts';
 
 /** Account administration queries (super admin). SQL only. */
@@ -41,7 +41,7 @@ export async function listUsers(options: UserListQuery): Promise<{ rows: Managed
   return { rows: rows.rows, meta: buildPaginationMeta(options, total.rows[0]?.count ?? 0) };
 }
 
-export async function findUser(id: string, client: Executor = pool): Promise<ManagedUserRow | null> {
+export async function findUser(id: string, client: Executor = executor()): Promise<ManagedUserRow | null> {
   const result = await client.query<ManagedUserRow>(
     `SELECT ${COLUMNS} FROM users WHERE id = $1 AND deleted_at IS NULL`,
     [id]

@@ -62,15 +62,16 @@ interface KpiTileProps {
 /** Headline metric tile: one number, what it means, and whether it needs attention. Tilts toward the pointer. */
 export function KpiTile({ title, value, unit, icon, tone = 'brand', footer, caption }: KpiTileProps) {
   return (
-    <TiltCard className="h-full overflow-hidden rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-5 shadow-soft">
+    <TiltCard className="h-full overflow-hidden rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-4 shadow-soft sm:p-5">
       <span aria-hidden className={cn('absolute inset-x-0 top-0 h-0.5', KPI_BAR[tone])} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-ink-600">{title}</p>
-          {caption ? <p className="mt-0.5 truncate text-[11px] text-ink-500">{caption}</p> : null}
+          {/* Always keep the line, so the numbers in a row of tiles line up. */}
+          <p className="mt-0.5 line-clamp-2 min-h-4 text-[11px] text-ink-500 sm:line-clamp-1">{caption}</p>
         </div>
         <span
-          className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1', KPI_ICON[tone])}
+          className={cn('hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 min-[420px]:flex', KPI_ICON[tone])}
           style={{ transform: 'translateZ(24px)' }}
         >
           {icon}

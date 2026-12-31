@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "RO-Wise",
+    "slug": "ro-wise",
+    "scheme": "rowise",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f6fbfd"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rowise.mobile"
+    },
+    "android": {
+      "package": "com.rowise.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#04191f",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-router", "./plugins/withWindowsCmakePaths", "./plugins/withUsbDemoNetwork"]
+  }
+}

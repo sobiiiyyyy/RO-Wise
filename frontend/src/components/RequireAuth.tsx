@@ -28,6 +28,11 @@ const END_NOTICES: Record<SessionEndReason, { notice: string; noticeTitle: strin
     noticeTitle: 'Signed out for your security',
     noticeTone: 'warning',
   },
+  email: {
+    notice: 'Sign in with your new address. The verification code will be sent there.',
+    noticeTitle: 'E-mail changed',
+    noticeTone: 'info',
+  },
   everywhere: {
     notice: 'You were signed out on every device.',
     noticeTitle: 'Signed out everywhere',

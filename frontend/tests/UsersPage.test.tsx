@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequireAuth } from '@/components/RequireAuth';
+import { Topbar } from '@/components/layout/Topbar';
 import { UsersPage } from '@/pages/UsersPage';
 import { authenticatedState, renderWithProviders, stateWithPermissions, testUser } from './utils/render';
 
@@ -44,8 +45,17 @@ function stubFetch(calls: { url: string; method: string; body?: unknown }[], del
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
-      const body = request.method === 'POST' ? await request.clone().json() : undefined;
+      const text = request.method === 'GET' ? '' : await request.clone().text();
+      const body = text ? JSON.parse(text) : undefined;
       calls.push({ url: request.url, method: request.method, body });
+      if (request.url.endsWith('/users/me/email')) {
+        return json({ data: { challengeId: 'c-1', newEmail: body.newEmail, delivery: 'email' } });
+      }
+      if (request.url.endsWith('/users/me/email/verify')) return json({ data: { email: 'owner@example.org' } });
+      if (request.url.endsWith('/reset-credentials')) {
+        return json({ data: { user: { ...USERS[0], email: 'real@example.org' }, delivery: { status: 'sent', message: 'sent' } } });
+      }
+      if (request.url.includes('/users') && request.method === 'PATCH') return json({ data: { ...USERS[0], ...body } });
       if (request.url.includes('/users') && request.method === 'POST') {
         return json(
           {
@@ -128,6 +138,99 @@ describe('UsersPage', () => {
 
     expect(await screen.findByText('Tmp-Pass-Abc234xy')).toBeInTheDocument();
     expect(screen.getByText(/was not delivered/i)).toBeInTheDocument();
+  });
+});
+
+describe('managing existing accounts', () => {
+  type Calls = { url: string; method: string; body?: unknown }[];
+
+  it('changes a staff e-mail and sends a new password to the new address', async () => {
+    const calls: Calls = [];
+    stubFetch(calls);
+    const user = userEvent.setup();
+    // Signed in as someone who is not in the list, so every row is another person.
+    renderWithProviders(<UsersPage />, { preloaded: stateWithPermissions(['user:manage'], { id: 'admin-id', globalRole: 'super_admin' }) });
+
+    const row = (await screen.findByText('Operator User')).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: /edit/i }));
+    const dialog = await screen.findByRole('dialog');
+    const email = within(dialog).getByLabelText(/work e-mail/i);
+    await user.clear(email);
+    await user.type(email, 'real@example.org');
+    expect(within(dialog).getByRole('checkbox', { name: /new temporary password/i })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: /save & send new password/i }));
+
+    expect(await screen.findByText(/credentials sent/i)).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({ email: 'real@example.org' });
+    expect(calls.some((call) => call.url.endsWith('/reset-credentials'))).toBe(true);
+    // Plant access was untouched, so nothing is sent for it.
+    expect(calls.some((call) => call.url.includes('/members'))).toBe(false);
+  });
+
+  it('gives an existing account access to a plant', async () => {
+    const calls: Calls = [];
+    stubFetch(calls);
+    const user = userEvent.setup();
+    renderWithProviders(<UsersPage />, { preloaded: adminState });
+
+    const row = (await screen.findByText('New Hire')).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: /edit/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /add plant/i }));
+    await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const added = calls.find((call) => call.url.endsWith(`/plants/${PLANT_ID}/members`));
+    expect(added).toMatchObject({ method: 'POST', body: { userId: USERS[1]!.id, role: 'operator' } });
+  });
+
+  it('asks before deactivating', async () => {
+    const calls: Calls = [];
+    stubFetch(calls);
+    const user = userEvent.setup();
+    renderWithProviders(<UsersPage />, { preloaded: adminState });
+
+    const row = (await screen.findByText('New Hire')).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: /deactivate/i }));
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /deactivate account/i }));
+    await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ status: 'inactive' }));
+  });
+
+  it('changes your own name and shows it in the top bar at once', async () => {
+    const calls: Calls = [];
+    stubFetch(calls);
+    const user = userEvent.setup();
+    renderWithProviders(<Topbar />, { preloaded: adminState });
+
+    await user.click(screen.getByRole('button', { name: /operator user/i }));
+    await user.click(screen.getByRole('menuitem', { name: /change name/i }));
+    const name = within(await screen.findByRole('dialog')).getByLabelText(/full name/i);
+    await user.clear(name);
+    await user.type(name, 'Sohaib Ahmed');
+    await user.click(screen.getByRole('button', { name: /save name/i }));
+
+    expect(await screen.findByRole('button', { name: /sohaib ahmed/i })).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ fullName: 'Sohaib Ahmed' });
+  });
+
+  it('changes your own e-mail with a code, then signs you out', async () => {
+    const calls: Calls = [];
+    stubFetch(calls);
+    const user = userEvent.setup();
+    const { store } = renderWithProviders(<UsersPage />, { preloaded: adminState });
+
+    await user.click(await screen.findByRole('button', { name: /change e-mail/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/new e-mail/i), 'owner@example.org');
+    await user.type(within(dialog).getByLabelText(/current password/i), 'RoWise@2026');
+    await user.click(within(dialog).getByRole('button', { name: /send code/i }));
+    await user.click(await within(dialog).findByLabelText('Confirmation code digit 1'));
+    await user.paste('123456');
+
+    await waitFor(() => expect(store.getState().auth.status).toBe('anonymous'));
+    expect(store.getState().auth.endedReason).toBe('email');
+    expect(calls.find((call) => call.url.endsWith('/verify'))?.body).toEqual({ challengeId: 'c-1', code: '123456' });
   });
 });
 

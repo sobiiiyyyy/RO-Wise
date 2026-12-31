@@ -1,4 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { withTransaction } from '../config/database.ts';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import type { LoginChallenge, VerifyLoginInput } from '@ro-wise/shared';
+import * as loginCodes from '../repositories/login-code.repository.ts';
+import { loginCodeEmail, sendMail, localDemoMail } from './mail.service.ts';
 import type { AuthUser, ChangePasswordInput, LoginInput } from '@ro-wise/shared';
 import { permissionsFor } from '@ro-wise/shared';
 import { env } from '../config/env.ts';
@@ -90,33 +94,36 @@ export async function bootstrap(
   input: { email: string; fullName: string; password: string },
   context: RequestContext
 ): Promise<AuthUser> {
-  if ((await userRepository.countUsers()) > 0) {
-    throw new AppError({
-      status: 409,
-      code: 'CONFLICT',
-      message: 'This instance has already been initialised',
+  return withTransaction(async (client) => {
+    await client.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
+    if ((await userRepository.countUsers()) > 0) {
+      throw new AppError({
+        status: 409,
+        code: 'CONFLICT',
+        message: 'This instance has already been initialised',
+      });
+    }
+
+    await assertPasswordAcceptable(input.password, { email: input.email, fullName: input.fullName });
+    const passwordHash = await hashPassword(input.password);
+    const created = await userRepository.createUser({
+      email: input.email,
+      passwordHash,
+      fullName: input.fullName,
+      globalRole: 'super_admin',
     });
-  }
 
-  await assertPasswordAcceptable(input.password, { email: input.email, fullName: input.fullName });
-  const passwordHash = await hashPassword(input.password);
-  const created = await userRepository.createUser({
-    email: input.email,
-    passwordHash,
-    fullName: input.fullName,
-    globalRole: 'super_admin',
+    await writeAudit({
+      userId: created.id,
+      action: 'auth.bootstrap',
+      entityType: 'user',
+      entityId: created.id,
+      ip: clientIp(context.ip),
+      userAgent: context.userAgent ?? null,
+    });
+
+    return toAuthUser(created.id);
   });
-
-  await writeAudit({
-    userId: created.id,
-    action: 'auth.bootstrap',
-    entityType: 'user',
-    entityId: created.id,
-    ip: clientIp(context.ip),
-    userAgent: context.userAgent ?? null,
-  });
-
-  return toAuthUser(created.id);
 }
 
 /* ── login ────────────────────────────────────────────────────────────────── */
@@ -124,7 +131,7 @@ export async function bootstrap(
 export async function login(
   input: LoginInput,
   context: RequestContext
-): Promise<{ tokens: SessionTokens; user: AuthUser }> {
+): Promise<LoginChallenge> {
   const user = await userRepository.findUserByEmail(input.email);
 
   // Unknown e-mail: burn the same CPU time as a real verification, then fail with
@@ -234,20 +241,46 @@ export async function login(
     });
   }
 
-  await userRepository.recordLoginSuccess(user.id);
-
-  const tokens = await issueSession(user.id, user.email, user.global_role, context);
-
-  await writeAudit({
-    userId: user.id,
-    action: 'auth.login',
-    entityType: 'user',
-    entityId: user.id,
-    ip: clientIp(context.ip),
-    userAgent: context.userAgent ?? null,
+  const challengeId = randomUUID();
+  const code = String(randomInt(1_000_000)).padStart(6, '0');
+  const stored = await loginCodes.replaceCode(user.id, user.password_hash, challengeId, loginCodeHash(challengeId, code), env.RESET_CODE_TTL_MINUTES);
+  if (!stored) throw invalidCredentials('Account changed. Sign in again.');
+  const delivered = await sendMail(
+    loginCodeEmail({ fullName: user.full_name, email: user.email, code, minutes: env.RESET_CODE_TTL_MINUTES })
+  );
+  if (delivered.status !== 'sent') throw new AppError({
+    status: 503, code: 'DEPENDENCY_UNAVAILABLE', message: 'The sign-in code could not be delivered. Check the server mail settings and try again.',
   });
+  return { challengeId, delivery: localDemoMail(user.email) ? 'local' : 'email' };
+}
 
-  return { tokens, user: await toAuthUser(user.id) };
+function loginCodeHash(id: string, code: string) {
+  return createHmac('sha256', env.JWT_ACCESS_SECRET).update(`login:${id}:${code}`).digest('hex');
+}
+
+export async function verifyLogin(input: VerifyLoginInput, context: RequestContext) {
+  const session = await withTransaction(async client => {
+    await client.query('SELECT id FROM users WHERE id = (SELECT user_id FROM login_codes WHERE challenge_id = $1) FOR UPDATE', [input.challengeId]);
+    const userId = await loginCodes.claimCode(input.challengeId, loginCodeHash(input.challengeId, input.code), env.RESET_CODE_MAX_ATTEMPTS);
+    const user = userId && await userRepository.findUserById(userId);
+    if (!user || user.status !== 'active') return null;
+    await userRepository.recordLoginSuccess(user.id);
+
+    const tokens = await issueSession(user.id, user.email, user.global_role, context);
+
+    await writeAudit({
+      userId: user.id,
+      action: 'auth.login',
+      entityType: 'user',
+      entityId: user.id,
+      ip: clientIp(context.ip),
+      userAgent: context.userAgent ?? null,
+    });
+
+    return { tokens, user: await toAuthUser(user.id) };
+  });
+  if (!session) throw new AppError({ status: 401, code: 'INVALID_CODE', message: 'Incorrect or expired code. Try again or request a new code.' });
+  return session;
 }
 
 /** Issues an access token and starts a brand-new refresh family. */
@@ -351,15 +384,25 @@ export async function refresh(
 
   // Rotate: the presented token dies, a successor joins the same family.
   const nextRefreshToken = generateRefreshToken();
-  const inserted = await tokenRepository.insertRefreshToken({
-    userId: user.id,
-    tokenHash: hashRefreshToken(nextRefreshToken),
-    familyId: stored.family_id,
-    expiresAt: refreshTokenExpiry(),
-    ip: clientIp(context.ip),
-    userAgent: context.userAgent ?? null,
+  const rotated = await withTransaction(async client => {
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    const current = await client.query('SELECT id FROM refresh_tokens WHERE id = $1 AND revoked_at IS NULL AND expires_at > now() FOR UPDATE', [stored.id]);
+    if (!current.rowCount) {
+      await tokenRepository.revokeTokenFamily(stored.family_id);
+      return false;
+    }
+    const inserted = await tokenRepository.insertRefreshToken({
+      userId: user.id,
+      tokenHash: hashRefreshToken(nextRefreshToken),
+      familyId: stored.family_id,
+      expiresAt: refreshTokenExpiry(),
+      ip: clientIp(context.ip),
+      userAgent: context.userAgent ?? null,
+    });
+    await tokenRepository.revokeRefreshToken(stored.id, inserted.id);
+    return true;
   });
-  await tokenRepository.revokeRefreshToken(stored.id, inserted.id);
+  if (!rotated) throw new AppError({ status: 401, code: 'REFRESH_TOKEN_REUSED', message: 'Session has ended. Sign in again.' });
 
   const accessToken = await signAccessToken({
     subject: user.id,
@@ -434,23 +477,28 @@ export async function changePassword(
   });
 
   const passwordHash = await hashPassword(input.newPassword);
-  await userRepository.updatePasswordHash(userId, passwordHash);
-  await passwordResetRepository.rememberPassword(userId, user.password_hash, env.PASSWORD_HISTORY_DEPTH);
-  await passwordResetRepository.invalidateOpenRequests(userId);
+  const revokedSessions = await withTransaction(async client => {
+    const current = await client.query('SELECT id FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE', [userId, user.password_hash]);
+    if (!current.rowCount) throw invalidCredentials('Password changed. Sign in again.');
+    await userRepository.updatePasswordHash(userId, passwordHash);
+    await passwordResetRepository.rememberPassword(userId, user.password_hash, env.PASSWORD_HISTORY_DEPTH);
+    await passwordResetRepository.invalidateOpenRequests(userId);
 
-  // A password change must end every other session: otherwise an attacker holding
-  // a stolen refresh token keeps access after the victim "secured" the account.
-  const revokedSessions = await tokenRepository.revokeAllUserTokens(userId);
-  await userRepository.clearLoginLock(userId);
+    // A password change must end every other session: otherwise an attacker holding
+    // a stolen refresh token keeps access after the victim "secured" the account.
+    const revokedSessions = await tokenRepository.revokeAllUserTokens(userId);
+    await userRepository.clearLoginLock(userId);
 
-  await writeAudit({
-    userId,
-    action: 'auth.password_changed',
-    entityType: 'user',
-    entityId: userId,
-    ip: clientIp(context.ip),
-    userAgent: context.userAgent ?? null,
-    metadata: { revokedSessions },
+    await writeAudit({
+      userId,
+      action: 'auth.password_changed',
+      entityType: 'user',
+      entityId: userId,
+      ip: clientIp(context.ip),
+      userAgent: context.userAgent ?? null,
+      metadata: { revokedSessions },
+    });
+    return revokedSessions;
   });
 
   sendInBackground(

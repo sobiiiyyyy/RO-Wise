@@ -2,6 +2,8 @@ import type {
   ApiSuccessBody,
   ForgotPasswordInput,
   ForgotPasswordResponse,
+  LoginChallenge,
+  VerifyLoginInput,
   LoginInput,
   LoginResponse,
   ResetPasswordInput,
@@ -18,14 +20,17 @@ import type { AuthUser } from '@ro-wise/shared';
  */
 export const authApi = api.injectEndpoints({
   endpoints: (build) => ({
-    login: build.mutation<LoginResponse, LoginInput>({
+    verifyLogin: build.mutation<LoginResponse, VerifyLoginInput>({
+      query: body => ({ url: '/auth/login/verify', method: 'POST', body }),
+      transformResponse: (response: ApiSuccessBody<LoginResponse>) => response.data,
+    }),
+    login: build.mutation<LoginChallenge, LoginInput>({
       query: (credentials) => ({
         url: '/auth/login',
         method: 'POST',
         body: credentials,
       }),
-      transformResponse: (response: ApiSuccessBody<LoginResponse>) => response.data,
-      invalidatesTags: ['Auth'],
+      transformResponse: (response: ApiSuccessBody<LoginChallenge>) => response.data,
     }),
 
     logout: build.mutation<{ loggedOut: boolean }, void>({
@@ -76,6 +81,7 @@ export const authApi = api.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useVerifyLoginMutation,
   useLogoutMutation,
   useChangePasswordMutation,
   useLogoutAllMutation,

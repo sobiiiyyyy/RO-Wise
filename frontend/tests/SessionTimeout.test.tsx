@@ -11,7 +11,7 @@ function LoginMarker() {
   return <p>login-marker {state?.noticeTitle}</p>;
 }
 
-const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(null, { status: 204 }));
+const fetchMock = vi.fn(async (_input: RequestInfo | URL) => Response.json({ data: { loggedOut: true } }));
 
 function renderTimeout(idleMs: number, warningMs: number) {
   vi.stubGlobal('fetch', fetchMock);

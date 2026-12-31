@@ -193,7 +193,7 @@ export async function createReading(
 
 export async function updateReading(
   readingId: string,
-  header: { sampledAt?: string | undefined; notes?: string | undefined },
+  header: { status?: 'final' | undefined; sampledAt?: string | undefined; notes?: string | undefined },
   items: readonly ReadingItemInput[] | undefined
 ): Promise<void> {
   await withTransaction(async (client) => {
@@ -204,6 +204,7 @@ export async function updateReading(
       params.push(header.sampledAt);
       sets.push(`sampled_at = $${params.length}`);
     }
+    if (header.status === 'final') sets.push("status = 'final'");
     if (header.notes !== undefined) {
       params.push(header.notes);
       sets.push(`notes = $${params.length}`);

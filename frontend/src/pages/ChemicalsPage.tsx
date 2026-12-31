@@ -21,7 +21,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
 import { Pagination } from '@/components/ui/Pagination';
 import { KpiTile } from '@/components/ui/Stat';
-import { useHasPermission } from '@/features/auth/hooks';
+import { useHasPermission, usePlantAccess } from '@/features/auth/hooks';
 import { useListPlantsQuery } from '@/features/plants/api';
 import { useConsumptionQuery, useListChemicalsQuery, useListStockQuery, useListTransactionsQuery } from '@/features/chemicals/api';
 import { ConsumptionChart } from '@/components/charts/ConsumptionChart';
@@ -69,8 +69,9 @@ function InventoryView() {
   const { data: stock, isLoading, isError, refetch } = useListStockQuery(activePlantId, { skip: !activePlantId });
   const { data: chemicals } = useListChemicalsQuery({ pageSize: 100 });
 
-  const canTransact = useHasPermission('inventory:transact');
-  const canConfigure = useHasPermission('inventory:configure');
+  const canAtPlant = usePlantAccess();
+  const canTransact = canAtPlant(activePlantId, 'inventory:transact');
+  const canConfigure = canAtPlant(activePlantId, 'inventory:configure');
 
   const [ledgerChemical, setLedgerChemical] = useState('');
   const [ledgerPage, setLedgerPage] = useState(1);
@@ -103,7 +104,7 @@ function InventoryView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="w-72">
+        <div className="w-full sm:w-72">
           <Select aria-label="Plant" value={activePlantId} onChange={(event) => setPlantId(event.target.value)}>
             {plants.map((plant) => (
               <option key={plant.id} value={plant.id}>
@@ -128,7 +129,7 @@ function InventoryView() {
         </div>
       </div>
 
-      <section className="stagger grid gap-4 sm:grid-cols-3">
+      <section className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child]:col-span-2">
         <KpiTile title="Products stocked" value={items.length} icon={<Package className="h-4 w-4" aria-hidden />} tone="neutral" />
         <KpiTile
           title="At or below reorder level"
@@ -166,7 +167,7 @@ function InventoryView() {
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[900px]">
+            <table className="data-table lg:min-w-[900px]">
               <thead>
                 <tr>
                   <th>Chemical</th>
@@ -194,7 +195,7 @@ function InventoryView() {
         <Card>
           <CardHeader
             title="Daily consumption · last 30 days"
-            description="Stacked by chemical — hover a chip to isolate one product"
+            description="Each product in its own unit. Hover or tap a chip to isolate one"
           />
           <ConsumptionChart data={consumption} />
         </Card>
@@ -204,7 +205,7 @@ function InventoryView() {
         <Card flush className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
             <CardHeader title="Stock ledger" description="Every delivery, consumption and adjustment, newest first" className="mb-3" />
-            <div className="mb-3 w-64">
+            <div className="mb-3 w-full sm:w-64">
               <Select aria-label="Filter ledger by chemical" value={ledgerChemical} onChange={(event) => setLedgerChemical(event.target.value)}>
                 <option value="">All chemicals</option>
                 {items.map((item) => (
@@ -216,7 +217,7 @@ function InventoryView() {
             </div>
           </div>
           <div className="overflow-x-auto border-t border-ink-100">
-            <table className="data-table min-w-[820px]">
+            <table className="data-table lg:min-w-[820px]">
               <thead>
                 <tr>
                   <th>When</th>
@@ -231,14 +232,14 @@ function InventoryView() {
                 {(ledger?.items ?? []).map((entry) => (
                   <tr key={entry.id}>
                     <td className="num whitespace-nowrap text-[13px] text-ink-700">{formatDateTime(entry.occurredAt)}</td>
-                    <td className="text-[13px] font-medium text-ink-900">{entry.chemicalName}</td>
-                    <td>
+                    <td data-label="Chemical" className="text-[13px] font-medium text-ink-900">{entry.chemicalName}</td>
+                    <td data-label="Movement">
                       <StatusPill
                         label={INVENTORY_TRANSACTION_LABELS[entry.type].split(' (')[0] ?? entry.type}
                         tone={entry.type === 'receipt' ? 'brand' : entry.type === 'consumption' ? 'neutral' : 'warning'}
                       />
                     </td>
-                    <td
+                    <td data-label="Quantity"
                       className={cn(
                         'num text-right text-[13px] font-semibold',
                         entry.quantity > 0 ? 'text-success' : 'text-ink-800'
@@ -247,10 +248,10 @@ function InventoryView() {
                       {entry.quantity > 0 ? '+' : ''}
                       {formatNumber(entry.quantity)} {entry.unit}
                     </td>
-                    <td className="text-xs text-ink-500">
+                    <td data-label="Batch / supplier" className="text-xs text-ink-500">
                       {[entry.batchNumber, entry.supplier].filter(Boolean).join(' · ') || entry.notes || '—'}
                     </td>
-                    <td className="text-[13px] text-ink-700">{entry.recordedBy.fullName}</td>
+                    <td data-label="Recorded by" className="text-[13px] text-ink-700">{entry.recordedBy.fullName}</td>
                   </tr>
                 ))}
               </tbody>
@@ -302,13 +303,13 @@ function StockRow({
           {item.chemical.code} · {CHEMICAL_CATEGORY_LABELS[item.chemical.category]}
         </p>
       </td>
-      <td className="num text-right">
+      <td data-label="Balance" className="num text-right">
         <span className={cn('text-[15px] font-semibold', item.belowReorder ? 'text-warning' : 'text-ink-900')}>
           {formatNumber(item.balance, 1)}
         </span>
         <span className="ml-1 text-xs text-ink-500">{item.unit}</span>
       </td>
-      <td>
+      <td data-label="Level">
         <div className="relative h-2 rounded-full bg-ink-100" aria-hidden>
           <div
             className={cn(
@@ -321,7 +322,7 @@ function StockRow({
             <span className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-ink-700" style={{ left: `${marker}%` }} />
           ) : null}
         </div>
-        <p className="mt-1.5 whitespace-nowrap text-[11px] text-ink-500">
+        <p className="mt-1.5 text-[11px] sm:whitespace-nowrap text-ink-500">
           {item.belowReorder ? (
             <span className="font-medium text-warning">Reorder now</span>
           ) : (
@@ -330,13 +331,13 @@ function StockRow({
           · reorder at {formatNumber(item.reorderLevel)} {item.unit}
         </p>
       </td>
-      <td className="num text-right text-[13px] text-ink-700">
+      <td data-label="Avg use / day" className="num text-right text-[13px] text-ink-700">
         {item.avgDailyConsumption === null ? '—' : `${formatNumber(item.avgDailyConsumption)} ${item.unit}`}
       </td>
-      <td className="num text-right text-[13px] text-ink-700">
+      <td data-label="Cover" className="num text-right text-[13px] text-ink-700">
         {item.daysOfCover === null ? '—' : `${formatNumber(item.daysOfCover, 1)} d`}
       </td>
-      <td className="num text-[13px] text-ink-600">{item.lastReceiptAt ? formatDate(item.lastReceiptAt) : '—'}</td>
+      <td data-label="Last delivery" className="num text-[13px] text-ink-600">{item.lastReceiptAt ? formatDate(item.lastReceiptAt) : '—'}</td>
       <td>
         {canTransact ? (
           <div className="flex justify-end gap-1">
@@ -384,7 +385,7 @@ function MasterDataView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" aria-hidden />
           <Input
             aria-label="Search chemicals"
@@ -394,7 +395,7 @@ function MasterDataView() {
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <Select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value as '' | ChemicalCategory)}>
             <option value="">All categories</option>
             {CHEMICAL_CATEGORIES.map((entry) => (
@@ -440,7 +441,7 @@ function MasterDataView() {
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[900px]">
+            <table className="data-table lg:min-w-[900px]">
               <thead>
                 <tr>
                   <th>Product</th>
@@ -465,16 +466,16 @@ function MasterDataView() {
                         {chemical.manufacturer ? ` · ${chemical.manufacturer}` : ''}
                       </p>
                     </td>
-                    <td className="text-[13px] text-ink-700">{CHEMICAL_CATEGORY_LABELS[chemical.category]}</td>
-                    <td className="num text-right text-[13px] text-ink-700">{formatNumber(chemical.productStrengthPct)} %</td>
-                    <td className="num text-right text-[13px] text-ink-700">{formatNumber(chemical.densityKgL, 3)} kg/L</td>
-                    <td className="num text-right text-[13px] text-ink-700">
+                    <td data-label="Category" className="text-[13px] text-ink-700">{CHEMICAL_CATEGORY_LABELS[chemical.category]}</td>
+                    <td data-label="Strength" className="num text-right text-[13px] text-ink-700">{formatNumber(chemical.productStrengthPct)} %</td>
+                    <td data-label="Density" className="num text-right text-[13px] text-ink-700">{formatNumber(chemical.densityKgL, 3)} kg/L</td>
+                    <td data-label="Supplier dose" className="num text-right text-[13px] text-ink-700">
                       {chemical.doseMinMgL !== null || chemical.doseMaxMgL !== null
                         ? `${chemical.doseMinMgL ?? '?'}–${chemical.doseMaxMgL ?? '?'} mg/L`
                         : '—'}
                     </td>
-                    <td className="text-xs text-ink-500">{chemical.hazardClass ?? '—'}</td>
-                    <td>
+                    <td data-label="Hazard" className="text-xs text-ink-500">{chemical.hazardClass ?? '—'}</td>
+                    <td data-label="Status">
                       <StatusPill label={chemical.isActive ? 'Active' : 'Inactive'} tone={chemical.isActive ? 'success' : 'neutral'} />
                     </td>
                     <td className="text-right">

@@ -141,17 +141,55 @@ export async function kpis(
 
 /** The most recent reading at each sample point, with its measurements. */
 export async function latestByPoint(plantId: string): Promise<LatestReadingByPoint[]> {
-  const headers = await query<{ id: string; sample_point: SamplePoint; sampled_at: Date; status: LatestReadingByPoint['status'] }>(
+  const headers = await query<ReadingHeader>(
     `SELECT DISTINCT ON (sample_point) id, sample_point, sampled_at, status
        FROM water_quality_readings
       WHERE plant_id = $1 AND deleted_at IS NULL AND status <> 'void'
       ORDER BY sample_point, sampled_at DESC`,
     [plantId]
   );
+  return withMeasurements(headers.rows);
+}
 
-  if (headers.rows.length === 0) return [];
+/**
+ * The newest final feed and permeate readings taken within an hour of each other. A
+ * newer draft must not hide the last approved pair, or rejection vanishes from the
+ * dashboard every time an operator starts a new record.
+ */
+export async function latestFinalPair(plantId: string): Promise<LatestReadingByPoint[]> {
+  const pair = await query<{ feed_id: string; permeate_id: string }>(
+    `SELECT f.id AS feed_id, p.id AS permeate_id
+       FROM water_quality_readings f
+       JOIN water_quality_readings p
+         ON p.plant_id = f.plant_id AND p.sample_point = 'permeate' AND p.status = 'final' AND p.deleted_at IS NULL
+        AND p.sampled_at BETWEEN f.sampled_at - interval '1 hour' AND f.sampled_at + interval '1 hour'
+      WHERE f.plant_id = $1 AND f.sample_point = 'raw_feed' AND f.status = 'final' AND f.deleted_at IS NULL
+        AND (SELECT count(*) FROM water_quality_items i JOIN water_quality_parameters pr ON pr.id = i.parameter_id
+              WHERE i.reading_id IN (f.id, p.id) AND pr.code = 'TDS') = 2
+      ORDER BY f.sampled_at DESC, p.sampled_at DESC
+      LIMIT 1`,
+    [plantId]
+  );
+  const row = pair.rows[0];
+  if (!row) return [];
+  const headers = await query<ReadingHeader>(
+    'SELECT id, sample_point, sampled_at, status FROM water_quality_readings WHERE id = ANY($1::uuid[])',
+    [[row.feed_id, row.permeate_id]]
+  );
+  return withMeasurements(headers.rows);
+}
 
-  const ids = headers.rows.map((row) => row.id);
+interface ReadingHeader {
+  id: string;
+  sample_point: SamplePoint;
+  sampled_at: Date;
+  status: LatestReadingByPoint['status'];
+}
+
+async function withMeasurements(headers: ReadingHeader[]): Promise<LatestReadingByPoint[]> {
+  if (headers.length === 0) return [];
+
+  const ids = headers.map((row) => row.id);
   const measurements = await query<{
     reading_id: string;
     code: string;
@@ -182,7 +220,7 @@ export async function latestByPoint(plantId: string): Promise<LatestReadingByPoi
     byReading.set(row.reading_id, list);
   }
 
-  return headers.rows.map((row) => ({
+  return headers.map((row) => ({
     samplePoint: row.sample_point,
     sampledAt: row.sampled_at.toISOString(),
     status: row.status,
