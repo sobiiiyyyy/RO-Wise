@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Calculator } from 'lucide-react';
-import type { ConvertResponse } from '@ro-wise/shared';
+import { unitLabel, type ConvertResponse } from '@ro-wise/shared';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field } from '@/components/ui/Field';
@@ -105,7 +105,6 @@ export function ConverterPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Calculation engine"
         title="Unit converter"
         description="Convert between the units found on plant gauges, laboratory reports and supplier datasheets."
       />
@@ -138,7 +137,7 @@ export function ConverterPage() {
                 <Select id="from" value={from} onChange={(event) => setFrom(event.target.value)}>
                   {category?.units.map((unit) => (
                     <option key={unit.unit} value={unit.unit}>
-                      {unit.unit} — {unit.label}
+                      {unit.unit === unit.label ? unit.unit : `${unitLabel(unit.unit)} (${unit.label})`}
                     </option>
                   ))}
                 </Select>
@@ -148,7 +147,7 @@ export function ConverterPage() {
                 <Select id="to" value={to} onChange={(event) => setTo(event.target.value)}>
                   {category?.units.map((unit) => (
                     <option key={unit.unit} value={unit.unit}>
-                      {unit.unit} — {unit.label}
+                      {unit.unit === unit.label ? unit.unit : `${unitLabel(unit.unit)} (${unit.label})`}
                     </option>
                   ))}
                 </Select>
@@ -187,20 +186,20 @@ export function ConverterPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Result" description="Base unit: accuracy is carried through the factor" />
+          <CardHeader title="Result" />
 
           {result ? (
             <div className="space-y-3">
               <div className="rounded-lg bg-ink-900 px-5 py-5 text-white">
                 <p className="num text-[34px] font-semibold leading-none tracking-tight">
                   {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })}
-                  <span className="ml-2 text-base font-medium text-ink-400">{result.to}</span>
+                  <span className="ml-2 text-base font-medium text-ink-400">{unitLabel(result.to)}</span>
                 </p>
                 <p className="mt-2 text-xs text-ink-400">
                   {result.value.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
-                  {result.from} ={' '}
+                  {unitLabel(result.from)} ={' '}
                   {result.result.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
-                  {result.to}
+                  {unitLabel(result.to)}
                 </p>
               </div>
               <p className="text-[11px] text-ink-500">

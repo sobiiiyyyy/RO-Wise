@@ -4,8 +4,7 @@ React Native (Expo SDK 58, Expo Router) companion app for RO-Wise. It talks to t
 **same Express API and PostgreSQL database** as the web app; no separate backend or
 schema exists for mobile.
 
-The screens follow the "Deep Water" design system and the mobile concept mockups in
-`docs/screenshots/mobile/`.
+The screens follow the "Deep Water" design system described in `docs/COLOR_SYSTEM.md`.
 
 ## Run
 

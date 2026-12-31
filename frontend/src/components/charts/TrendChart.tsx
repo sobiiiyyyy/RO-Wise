@@ -25,7 +25,6 @@ export interface TrendSeriesDef {
 interface TrendChartProps {
   data: Record<string, number | string>[];
   series: TrendSeriesDef[];
-  height?: number;
 }
 
 const shortDate = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -35,7 +34,7 @@ const shortDate = (value: string) => new Date(value).toLocaleDateString(undefine
  * toggles series on and off, a frosted tooltip with a crosshair, and a brush along
  * the bottom to zoom into any stretch of the window.
  */
-export function TrendChart({ data, series, height = 300 }: TrendChartProps) {
+export function TrendChart({ data, series }: TrendChartProps) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const units = Object.fromEntries(series.map((entry) => [entry.key, entry.unit]));
 
@@ -76,7 +75,7 @@ export function TrendChart({ data, series, height = 300 }: TrendChartProps) {
         })}
       </div>
 
-      <div style={{ height }} className="w-full">
+      <div className="h-[300px] w-full xl:h-[420px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 10, right: 4, bottom: 0, left: -6 }}>
             <defs>

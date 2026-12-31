@@ -117,7 +117,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('14')).toBeInTheDocument(); // parameters recorded
     expect(screen.getByText('3')).toBeInTheDocument(); // out of range
     expect(screen.getByText('2')).toBeInTheDocument(); // plants in scope
-    expect(screen.getByText(/1 draft · 1 voided/)).toBeInTheDocument();
+    expect(screen.getByText(/1 draft, 1 voided/)).toBeInTheDocument();
   });
 
   it('flags out-of-range measurements for review', async () => {

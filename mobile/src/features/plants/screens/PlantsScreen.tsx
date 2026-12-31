@@ -86,12 +86,10 @@ export function PlantsScreen() {
         }
       >
         <PageHeader
-          eyebrow="CONFIGURATION"
           title="Plants"
           subtitle={
             <>
-              <Text style={styles.subtitleStrong}>{count} plants</Text> in your scope · visibility
-              follows membership
+              <Text style={styles.subtitleStrong}>{count} plants</Text> you can open
             </>
           }
           action={
@@ -216,9 +214,9 @@ export function PlantsScreen() {
                   <View style={styles.statDivider} />
                   <View style={[styles.statCol, styles.statColWide]}>
                     <Text style={styles.statLabel}>CONFIGURATION</Text>
-                    <Text style={styles.statValueSmall} numberOfLines={1}>
+                    <Text style={styles.statValueSmall} numberOfLines={2}>
                       {plant.stages !== null && plant.vesselsTotal !== null
-                        ? `${plant.stages}-stage · ${plant.vesselsTotal} vessels`
+                        ? `${plant.stages}-stage, ${plant.vesselsTotal} vessels`
                         : 'Not recorded'}
                     </Text>
                     {plant.membraneModel ? (
@@ -257,8 +255,7 @@ export function PlantsScreen() {
             title="Plant-scoped access"
             icon={<ShieldCheck size={18} color={colors.brand[300]} />}
           >
-            Every reading, chemical and calculation is limited to the plants you belong to.
-            Cross-plant requests return not found.
+            You see readings and chemicals only for the plants you are a member of.
           </DarkNote>
         </View>
 

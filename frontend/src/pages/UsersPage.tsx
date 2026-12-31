@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { KeyRound, Mail, Pencil, Plus, Power, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { KeyRound, Mail, Pencil, Power, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import {
   GLOBAL_ROLE_LABELS,
   PLANT_ROLE_LABELS,
@@ -14,11 +14,11 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { Spinner } from '@/components/ui/Spinner';
+import { TableSkeleton, TilesSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Pagination } from '@/components/ui/Pagination';
-import { KpiTile } from '@/components/ui/Stat';
+import { KpiTile, StatStrip } from '@/components/ui/Stat';
 import { useAppSelector } from '@/app/hooks';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { useListPlantsQuery } from '@/features/plants/api';
@@ -30,6 +30,7 @@ import { CredentialsResultModal } from '@/features/users/components/CredentialsR
 import { ApiError } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { useDebounced } from '@/hooks/useDebounced';
 
 /** Staff accounts — super administrator only. */
 export function UsersPage() {
@@ -37,10 +38,11 @@ export function UsersPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'' | UserStatus>('');
   const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [search, status]);
+  const searched = useDebounced(search);
+  useEffect(() => setPage(1), [searched, status]);
 
   const { data, isLoading, isError, refetch } = useListUsersQuery({
-    search: search || undefined,
+    search: searched || undefined,
     status: status || undefined,
     page,
     pageSize: 20,
@@ -90,9 +92,8 @@ export function UsersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Administration"
         title="Staff accounts"
-        description="Create accounts for plant staff. Credentials are e-mailed with a temporary password that must be changed at first sign-in."
+        description="Each new account is e-mailed a temporary password, which must be changed at first sign-in."
         actions={
           <Button
             onClick={() => {
@@ -106,23 +107,24 @@ export function UsersPage() {
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child]:col-span-2">
-        <KpiTile title="Accounts" value={data?.meta.total ?? '—'} icon={<Users className="h-4 w-4" aria-hidden />} tone="neutral" />
-        <KpiTile
-          title="Temporary passwords"
-          caption="Not yet replaced (this page)"
-          value={pending}
-          icon={<KeyRound className="h-4 w-4" aria-hidden />}
-          tone={pending > 0 ? 'warning' : 'success'}
-        />
-        <KpiTile
-          title="Deactivated"
-          caption="On this page"
-          value={inactive}
-          icon={<Power className="h-4 w-4" aria-hidden />}
-          tone="neutral"
-        />
-      </section>
+      {isLoading ? (
+        <TilesSkeleton label="Loading account totals…" />
+      ) : (
+        <StatStrip>
+          <KpiTile title="Accounts" value={data?.meta.total ?? '—'} />
+          <KpiTile
+            title="Temporary passwords"
+            caption="Not yet replaced (this page)"
+            value={pending}
+            tone={pending > 0 ? 'warning' : 'success'}
+          />
+          <KpiTile
+            title="Deactivated"
+            caption="On this page"
+            value={inactive}
+          />
+        </StatStrip>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:max-w-xs">
@@ -145,14 +147,21 @@ export function UsersPage() {
           </button>
         </Alert>
       ) : isLoading ? (
-        <Spinner label="Loading accounts…" />
+        <TableSkeleton label="Loading accounts…" columns={6} />
       ) : users.length === 0 ? (
         <EmptyState
           title="No accounts match"
+          description="Try a different name, e-mail or status."
           action={
-            <Button size="sm" onClick={() => setFormOpen(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              New account
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSearch('');
+                setStatus('');
+              }}
+            >
+              Clear filters
             </Button>
           }
         />
@@ -228,7 +237,7 @@ export function UsersPage() {
                       </td>
                       <td data-label="Status">
                         {user.status === 'inactive' ? (
-                          <StatusPill label="Deactivated" tone="neutral" />
+                          <StatusPill label="Deactivated" />
                         ) : user.mustChangePassword ? (
                           <span title={user.tempPasswordExpiresAt ? `Temporary password expires ${formatDateTime(user.tempPasswordExpiresAt)}` : undefined}>
                             <StatusPill label="Awaiting first sign-in" tone="warning" />

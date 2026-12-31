@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChemicalsPage } from '@/pages/ChemicalsPage';
@@ -121,6 +121,41 @@ describe('ChemicalsPage', () => {
     const post = calls.find((call) => call.method === 'POST' && call.url.includes('/inventory/transactions'));
     expect(post?.url).toContain(`/plants/${PLANT_ID}/inventory/transactions`);
     expect(post?.body).toMatchObject({ chemicalId: CHEMICAL_ID, type: 'consumption', quantity: 9.5 });
+  });
+
+  it('keeps the form and its id when a save gets no reply, so the retry is the same movement', async () => {
+    const calls: { url: string; method: string; body?: unknown }[] = [];
+    stubFetch(calls);
+    const working = globalThis.fetch;
+    let dropped = false;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { url, method } = input as Request;
+      const response = await working(input, init);
+      if (method === 'POST' && !dropped) {
+        dropped = true;
+        throw new TypeError('Failed to fetch');
+      }
+      // The first save did reach the server, so the reloaded stock is different.
+      if (dropped && url.endsWith('/inventory')) return json({ data: [{ ...STOCK[0], balance: 55 }] });
+      return response;
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<ChemicalsPage />, {
+      preloaded: stateWithPermissions(['plant:read', 'chemical:read', 'inventory:read', 'inventory:transact']),
+    });
+
+    await user.click(await screen.findByRole('button', { name: /^use$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/quantity/i), '9.5');
+    await user.click(within(dialog).getByRole('button', { name: /^record$/i }));
+    expect((await screen.findAllByText('55')).length).toBeGreaterThan(0);
+    expect(within(dialog).getByLabelText(/quantity/i)).toHaveValue(9.5);
+    await user.click(within(dialog).getByRole('button', { name: /^record$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const [first, second] = calls.filter((call) => call.method === 'POST').map((call) => call.body as { id: string });
+    expect(first?.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toEqual(first);
   });
 
   it('lists master data and offers creation only to managers of master data', async () => {

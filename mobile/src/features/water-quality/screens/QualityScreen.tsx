@@ -138,11 +138,10 @@ export function QualityScreen() {
         }
       >
         <PageHeader
-          eyebrow="LABORATORY REGISTER"
           title="Water quality"
           subtitle={
             selected
-              ? `${selected.name} · ${total} readings in scope`
+              ? `${total} readings at ${selected.name}`
               : 'Readings in your plants'
           }
           action={

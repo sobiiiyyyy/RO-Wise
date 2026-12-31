@@ -4,6 +4,7 @@ import {
   INVENTORY_TRANSACTION_LABELS,
   INVENTORY_TRANSACTION_TYPES,
   STOCK_UNITS,
+  newTransactionId,
   type Chemical,
   type InventoryTransactionType,
   type StockItem,
@@ -42,6 +43,7 @@ export function TransactionModal({
   onClose,
 }: TransactionModalProps) {
   const [record, { isLoading }] = useRecordTransactionMutation();
+  const [id, setId] = useState('');
   const [chemicalId, setChemicalId] = useState('');
   const [type, setType] = useState<InventoryTransactionType>('consumption');
   const [quantity, setQuantity] = useState('');
@@ -52,8 +54,12 @@ export function TransactionModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
+  // Only on opening. A failed save reloads the stock, and starting again then would wipe the form
+  // and its id, so pressing Record once more could post the same movement twice.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setId(newTransactionId());
     setChemicalId(initialChemicalId ?? items[0]?.chemical.id ?? '');
     setType(initialType);
     setQuantity('');
@@ -63,7 +69,7 @@ export function TransactionModal({
     setNotes('');
     setErrors({});
     setFormError(null);
-  }, [open, initialChemicalId, initialType, items]);
+  }
 
   const item = items.find((entry) => entry.chemical.id === chemicalId);
   const types = INVENTORY_TRANSACTION_TYPES.filter((entry) => entry !== 'adjustment' || canAdjust);
@@ -75,6 +81,7 @@ export function TransactionModal({
       await record({
         plantId,
         body: {
+          id,
           chemicalId,
           type,
           quantity: Number(quantity),

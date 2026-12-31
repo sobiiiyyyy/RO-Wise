@@ -17,9 +17,9 @@ import {
   Info,
   RotateCcw,
 } from 'lucide-react-native';
-import { convertSchema, type ConvertResponse } from '@ro-wise/shared';
+import { unitLabel, convertSchema, type ConvertResponse } from '@ro-wise/shared';
 import { Alert, ErrorState, FootNote, Spinner } from '@/components/ui/Feedback';
-import { PageHeader, RoundIconButton, ScreenHeader } from '@/components/ui/Header';
+import { RoundIconButton, ScreenHeader } from '@/components/ui/Header';
 import { Screen } from '@/components/ui/Screen';
 import { Chips, type SegmentOption } from '@/components/ui/Segmented';
 import { SheetSelect } from '@/components/ui/SheetSelect';
@@ -76,15 +76,12 @@ export function ConverterScreen() {
 
   const fromMeta = category?.units.find((unit) => unit.unit === from);
   const toMeta = category?.units.find((unit) => unit.unit === to);
-  const baseUnitLabel = category
-    ? (category.units.find((unit) => unit.unit === category.baseUnit)?.label ?? category.baseUnit)
-    : '—';
 
   const unitOptions = useMemo(
     () =>
       (category?.units ?? []).map((unit) => ({
         value: unit.unit,
-        label: unit.unit,
+        label: unitLabel(unit.unit),
         description: unit.label,
       })),
     [category]
@@ -222,12 +219,6 @@ export function ConverterScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <PageHeader
-            eyebrow="CALCULATION ENGINE"
-            title="Unit converter"
-            subtitle="Gauges, lab reports and supplier datasheets — one accurate answer"
-          />
-
           <Chips
             options={categoryOptions}
             value={activeCategory.key}
@@ -269,7 +260,7 @@ export function ConverterScreen() {
                     {displayResult ? formatNumber(displayResult.result, 2) : '—'}
                   </Text>
                   <Text style={styles.resultUnit} numberOfLines={1}>
-                    {to}
+                    {unitLabel(to)}
                   </Text>
                 </View>
               </View>
@@ -282,18 +273,18 @@ export function ConverterScreen() {
 
             <Text style={styles.resultExact} numberOfLines={2} testID="converter-exact">
               {displayResult
-                ? `${formatNumber(displayResult.value, 6)} ${displayResult.from} = ${formatNumber(
+                ? `${formatNumber(displayResult.value, 6)} ${unitLabel(displayResult.from)} = ${formatNumber(
                     displayResult.result,
                     6
-                  )} ${displayResult.to} exact · base unit: ${baseUnitLabel}`
-                : `Enter a value and press Convert · base unit: ${baseUnitLabel}`}
+                  )} ${unitLabel(displayResult.to)}`
+                : 'Enter a value and press Convert'}
             </Text>
           </LinearGradient>
 
           <View style={styles.pairRow}>
             <UnitCard
               label="FROM"
-              symbol={from}
+              symbol={unitLabel(from)}
               name={fromMeta?.label ?? 'Select unit'}
               onPress={() => setFromSheet(true)}
               testID="converter-from"
@@ -315,7 +306,7 @@ export function ConverterScreen() {
             </Pressable>
             <UnitCard
               label="TO"
-              symbol={to}
+              symbol={unitLabel(to)}
               name={toMeta?.label ?? 'Select unit'}
               onPress={() => setToSheet(true)}
               testID="converter-to"
@@ -346,7 +337,7 @@ export function ConverterScreen() {
               />
               <View style={styles.unitChip}>
                 <Text style={styles.unitChipText} numberOfLines={1}>
-                  {from}
+                  {unitLabel(from)}
                 </Text>
               </View>
             </View>

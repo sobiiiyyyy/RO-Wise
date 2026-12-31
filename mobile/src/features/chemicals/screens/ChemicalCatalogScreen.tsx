@@ -16,6 +16,7 @@ import { Chips } from '@/components/ui/Segmented';
 import { TextField } from '@/components/ui/TextField';
 import { useHasPermission } from '@/features/auth/hooks';
 import { ApiError } from '@/lib/errors';
+import { useDebounced } from '@/lib/useDebounced';
 import { text } from '@/theme';
 import {
   useListChemicalsQuery,
@@ -94,7 +95,7 @@ export function ChemicalCatalogScreen() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Chemical | 'new' | null>(null);
   const canManage = useHasPermission('chemical:manage');
-  const catalog = useListChemicalsQuery({ search, page, pageSize: 15 });
+  const catalog = useListChemicalsQuery({ search: useDebounced(search), page, pageSize: 15 });
   return (
     <Screen>
       <ScreenHeader title="Chemical catalog" />
@@ -127,7 +128,14 @@ export function ChemicalCatalogScreen() {
                 onRetry={catalog.refetch}
               />
             ) : !catalog.currentData?.items.length ? (
-              <EmptyState title="No matching products" />
+              <EmptyState
+                title={search ? 'No matching products' : 'No products yet'}
+                action={
+                  search ? (
+                    <Button title="Clear search" variant="outline" onPress={() => setSearch('')} />
+                  ) : undefined
+                }
+              />
             ) : (
               catalog.currentData.items.map((c) => (
                 <Card key={c.id} style={{ gap: 6 }}>

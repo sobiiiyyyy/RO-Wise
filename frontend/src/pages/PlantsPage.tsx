@@ -12,9 +12,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { Spinner } from '@/components/ui/Spinner';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Alert } from '@/components/ui/Alert';
+import { useDebounced } from '@/hooks/useDebounced';
 import { useListPlantsQuery } from '@/features/plants/api';
 import { PlantFormModal } from '@/features/plants/components/PlantFormModal';
 import { PlantMembersModal } from '@/features/plants/components/PlantMembersModal';
@@ -28,7 +29,8 @@ const STATUS_TONE = {
 /** Plant register: the entry point to every operational record in the system. */
 export function PlantsPage() {
   const [search, setSearch] = useState('');
-  const { data, isLoading, isError, error, refetch } = useListPlantsQuery({ search, pageSize: 50 });
+  const searched = useDebounced(search);
+  const { data, isLoading, isError, error, refetch } = useListPlantsQuery({ search: searched, pageSize: 50 });
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Plant | undefined>(undefined);
@@ -52,9 +54,8 @@ export function PlantsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Configuration"
         title="Plants"
-        description="Every water-quality record belongs to a plant, and visibility follows membership."
+        description="Staff only see the plants they are members of."
         actions={
           canCreate ? (
             <Button onClick={openCreate}>
@@ -94,19 +95,21 @@ export function PlantsPage() {
           </button>
         </Alert>
       ) : isLoading ? (
-        <Card>
-          <Spinner label="Loading plants…" />
-        </Card>
+        <TableSkeleton label="Loading plants…" columns={7} rows={3} />
       ) : plants.length === 0 ? (
         <EmptyState
-          title={search ? 'No plants match that search' : 'No plants yet'}
+          title={searched ? 'No plants match that search' : 'No plants yet'}
           description={
-            search
+            searched
               ? 'Try a different name or code.'
               : 'A super administrator can create the first plant; membership then grants access.'
           }
           action={
-            canCreate && !search ? (
+            searched ? (
+              <Button size="sm" variant="secondary" onClick={() => setSearch('')}>
+                Clear search
+              </Button>
+            ) : canCreate ? (
               <Button size="sm" onClick={openCreate}>
                 Create the first plant
               </Button>

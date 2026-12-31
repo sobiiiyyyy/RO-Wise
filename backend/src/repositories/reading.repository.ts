@@ -227,13 +227,11 @@ async function insertItems(
   readingId: string,
   items: readonly ReadingItemInput[]
 ): Promise<void> {
-  for (const item of items) {
-    await client.query(
-      `INSERT INTO water_quality_items (reading_id, parameter_id, value, unit)
-       VALUES ($1, $2, $3, $4)`,
-      [readingId, item.parameterId, item.value, item.unit]
-    );
-  }
+  await client.query(
+    `INSERT INTO water_quality_items (reading_id, parameter_id, value, unit)
+     SELECT $1, * FROM unnest($2::uuid[], $3::numeric[], $4::text[])`,
+    [readingId, items.map((item) => item.parameterId), items.map((item) => item.value), items.map((item) => item.unit)]
+  );
 }
 
 export async function voidReading(readingId: string, reason: string): Promise<void> {

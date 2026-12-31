@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import type { LoginInput } from '@ro-wise/shared';
 import { env } from '../config/env.ts';
 import * as authController from '../controllers/auth.controller.ts';
 import { authenticate } from '../middlewares/authenticate.ts';
@@ -40,6 +41,22 @@ const credentialLimiter = rateLimit({
 });
 
 /**
+ * A correct password e-mails a code, and `credentialLimiter` ignores successes, so codes get their
+ * own budget per account. Failures do not count: nobody can use this to lock a person out.
+ */
+const loginCodeLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: env.isTest ? 100_000 : 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skipFailedRequests: true,
+  keyGenerator: (req) => (req.body as LoginInput).email,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many sign-in codes sent. Use the newest one, or try again in 15 minutes.' },
+  },
+});
+
+/**
  * Recovery endpoints get their own, tighter budgets per IP. The service adds a
  * per-account cooldown and hourly quota on top, so neither a single address nor a
  * single account can be used to flood mailboxes or brute-force codes.
@@ -67,7 +84,7 @@ authRoutes.use((_req, res, next) => {
 });
 
 authRoutes.post('/bootstrap', credentialLimiter, validateBody(bootstrapSchema), authController.bootstrap);
-authRoutes.post('/login', credentialLimiter, validateBody(loginSchema), authController.login);
+authRoutes.post('/login', credentialLimiter, validateBody(loginSchema), loginCodeLimiter, authController.login);
 authRoutes.post('/login/verify', credentialLimiter, validateBody(verifyLoginSchema), authController.verifyLogin);
 authRoutes.post('/refresh', credentialLimiter, authController.refresh);
 authRoutes.post('/logout', authenticate, authController.logout);

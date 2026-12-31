@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { Spinner } from '@/components/ui/Spinner';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { useListPlantsQuery } from '@/features/plants/api';
@@ -56,13 +56,19 @@ export function ReadingsPage() {
   const writablePlants = plants.filter(plant => canAtPlant(plant.id, 'reading:create'));
   const canCreate = writablePlants.length > 0;
   const readings = data?.items ?? [];
+  const filtered = Boolean(plantId || samplePoint || status);
+
+  function clearFilters() {
+    setPlantId('');
+    setSamplePoint('');
+    setStatus('');
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Laboratory register"
         title="Water quality"
-        description="Laboratory readings by plant and sample point. A final reading is immutable — corrections are a void plus a new reading."
+        description="Laboratory readings by plant and sample point. A final reading cannot be edited. To correct one, void it and record a new one."
         actions={
           canCreate ? (
             <Button onClick={() => setFormOpen(true)} disabled={plants.length === 0}>
@@ -135,19 +141,23 @@ export function ReadingsPage() {
           </button>
         </Alert>
       ) : isLoading ? (
-        <Card>
-          <Spinner label="Loading readings…" />
-        </Card>
+        <TableSkeleton label="Loading readings…" columns={6} rows={10} />
       ) : readings.length === 0 ? (
         <EmptyState
-          title="No readings recorded yet"
+          title={filtered ? 'No readings match these filters' : 'No readings recorded yet'}
           description={
-            plants.length === 0
-              ? 'You are not assigned to a plant yet, so there is nothing to record against.'
-              : 'Record the first laboratory reading for one of your plants.'
+            filtered
+              ? 'Clear the filters to see every reading for your plants.'
+              : plants.length === 0
+                ? 'You are not assigned to a plant yet, so there is nothing to record against.'
+                : 'Record the first laboratory reading for one of your plants.'
           }
           action={
-            canCreate && plants.length > 0 ? (
+            filtered ? (
+              <Button size="sm" variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            ) : canCreate && plants.length > 0 ? (
               <Button size="sm" onClick={() => setFormOpen(true)}>
                 Record a reading
               </Button>

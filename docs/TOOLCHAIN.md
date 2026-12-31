@@ -173,7 +173,6 @@ node scripts/fetch-postgres.mjs      # 325 MB official binaries
 tar -xf .tools\pg\postgresql-*.zip -C .tools\pg
 npm run db:init
 node scripts/install-pgvector.mjs
-node scripts/install-gh.mjs          # optional
 python -m venv ai-service\.venv
 .\ai-service\.venv\Scripts\python.exe -m pip install -r ai-service\requirements.txt
 node scripts/doctor.mjs              # expect all required checks to pass

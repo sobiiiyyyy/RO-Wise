@@ -116,9 +116,7 @@ export async function createUser(actor: Actor, input: CreateUserInput): Promise<
       tempPasswordExpiresAt: expiresAt,
       createdBy: actor.userId,
     });
-    for (const assignment of input.plants) {
-      await adminUserRepository.assignPlant(client, row.id, assignment.plantId, assignment.role);
-    }
+    await adminUserRepository.assignPlants(client, row.id, input.plants);
     await writeAudit({
       userId: actor.userId, action: 'user.created', entityType: 'user', entityId: row.id,
       metadata: { email: input.email, globalRole: input.globalRole, plants: input.plants.length },

@@ -84,6 +84,9 @@ const EnvSchema = z.object({
   SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(720).default(12),
   PASSWORD_HISTORY_DEPTH: z.coerce.number().int().min(0).max(24).default(5),
   CORS_ORIGINS: z.string().min(1).default('http://localhost:5173'),
+}).refine((value) => value.NODE_ENV !== 'production' || value.COOKIE_SECURE, {
+  path: ['COOKIE_SECURE'],
+  message: 'COOKIE_SECURE must be true in production, so the session cookie only travels over HTTPS',
 });
 
 export function buildDatabaseUrl(parts: {

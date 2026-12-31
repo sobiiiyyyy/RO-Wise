@@ -70,6 +70,23 @@ describe('PlantsPage', () => {
     expect(screen.getByText('Plant Manager')).toBeInTheDocument();
   });
 
+  it('sends one search after typing stops, and clears it from the empty state', async () => {
+    const user = userEvent.setup();
+    const searches: string[] = [];
+    stubFetch((url) => {
+      const search = new URL(url).searchParams.get('search') ?? '';
+      searches.push(search);
+      return json(search ? { data: [], meta: { ...LIST.meta, total: 0, totalPages: 0 } } : LIST);
+    });
+    renderWithProviders(<PlantsPage />, { preloaded: managerState });
+    await screen.findByText('Karachi Industrial RO-1');
+
+    await user.type(screen.getByLabelText('Search plants'), 'nowhere');
+    await user.click(await screen.findByRole('button', { name: 'Clear search' }));
+    expect(await screen.findByText('Karachi Industrial RO-1')).toBeInTheDocument();
+    expect(searches.filter(Boolean)).toEqual(['nowhere']);
+  });
+
   it('does not offer "New plant" to a manager without plant:create', async () => {
     stubFetch(() => json(LIST));
     renderWithProviders(<PlantsPage />, { preloaded: managerState });

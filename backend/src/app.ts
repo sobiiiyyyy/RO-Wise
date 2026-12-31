@@ -1,10 +1,11 @@
-import express, { type Express, type Request } from 'express';
+import express, { type Express, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.ts';
+import { requestQueries } from './config/database.ts';
 import { logger } from './utils/logger.ts';
 import { errorHandler } from './middlewares/errorHandler.ts';
 import { notFoundHandler } from './middlewares/notFound.ts';
@@ -52,11 +53,17 @@ export function createApp(): Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(requestId);
+  app.use((_req, res, next) => {
+    res.locals.queries = { count: 0 };
+    requestQueries.run(res.locals.queries, next);
+  });
 
   app.use(
     pinoHttp({
       logger,
       genReqId: (req) => (req as Request).id,
+      customSuccessObject: (_req, res, value) => ({ ...value, queries: (res as Response).locals.queries.count }),
+      customErrorObject: (_req, res, _error, value) => ({ ...value, queries: (res as Response).locals.queries.count }),
       autoLogging: { ignore: (req) => req.url === `${env.API_PREFIX}/health` },
     })
   );

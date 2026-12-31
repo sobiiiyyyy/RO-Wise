@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Beaker, Package, Pencil, Plus, Scale, Search } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Scale, Search } from 'lucide-react';
 import {
   CHEMICAL_CATEGORIES,
   CHEMICAL_CATEGORY_LABELS,
@@ -17,18 +17,20 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Spinner } from '@/components/ui/Spinner';
+import { Skeleton, TableSkeleton, TilesSkeleton } from '@/components/ui/Skeleton';
 import { Alert } from '@/components/ui/Alert';
 import { Pagination } from '@/components/ui/Pagination';
-import { KpiTile } from '@/components/ui/Stat';
+import { KpiTile, StatStrip } from '@/components/ui/Stat';
 import { useHasPermission, usePlantAccess } from '@/features/auth/hooks';
 import { useListPlantsQuery } from '@/features/plants/api';
 import { useConsumptionQuery, useListChemicalsQuery, useListStockQuery, useListTransactionsQuery } from '@/features/chemicals/api';
 import { ConsumptionChart } from '@/components/charts/ConsumptionChart';
 import { ChemicalFormModal } from '@/features/chemicals/components/ChemicalFormModal';
+import { StockLevel } from '@/features/chemicals/components/StockLevel';
 import { AddStockModal, TransactionModal } from '@/features/chemicals/components/StockModals';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { useDebounced } from '@/hooks/useDebounced';
 
 type Tab = 'inventory' | 'master';
 
@@ -40,9 +42,8 @@ export function ChemicalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Chemical management"
         title="Chemicals & stock"
-        description="Product master data with supplier strength and density, and a stock ledger for every plant."
+        description="What each plant has in stock, how fast it is used, and when to reorder."
       />
       <Tabs<Tab>
         label="Chemical views"
@@ -96,7 +97,15 @@ function InventoryView() {
     setTxOpen(true);
   }
 
-  if (plantsLoading) return <Spinner label="Loading plants…" />;
+  if (plantsLoading || isLoading) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-10 w-full sm:w-72" />
+        <TilesSkeleton label="Loading stock totals…" />
+        <TableSkeleton label="Loading stock…" columns={6} />
+      </div>
+    );
+  }
   if (plants.length === 0) {
     return <EmptyState title="No plant in scope" description="Inventory is kept per plant; you are not assigned to one yet." />;
   }
@@ -113,7 +122,7 @@ function InventoryView() {
             ))}
           </Select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {canConfigure ? (
             <Button variant="secondary" onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden />
@@ -129,13 +138,12 @@ function InventoryView() {
         </div>
       </div>
 
-      <section className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child]:col-span-2">
-        <KpiTile title="Products stocked" value={items.length} icon={<Package className="h-4 w-4" aria-hidden />} tone="neutral" />
+      <StatStrip>
+        <KpiTile title="Products stocked" value={items.length} />
         <KpiTile
           title="At or below reorder level"
           value={low}
           tone={low === 0 ? 'success' : 'warning'}
-          icon={<ArrowDownLeft className="h-4 w-4" aria-hidden />}
           footer={<StatusPill label={low === 0 ? 'Stock healthy' : 'Reorder needed'} tone={low === 0 ? 'success' : 'warning'} />}
         />
         <KpiTile
@@ -145,10 +153,9 @@ function InventoryView() {
             return covers.length ? formatNumber(Math.min(...covers), 1) : '—';
           })()}
           unit="days"
-          icon={<Beaker className="h-4 w-4" aria-hidden />}
           caption="At the last 30 days' consumption rate"
         />
-      </section>
+      </StatStrip>
 
       {isError ? (
         <Alert tone="danger" title="Could not load stock">
@@ -156,8 +163,6 @@ function InventoryView() {
             Retry
           </button>
         </Alert>
-      ) : isLoading ? (
-        <Spinner label="Loading stock…" />
       ) : items.length === 0 ? (
         <EmptyState
           title="No chemicals stocked at this plant"
@@ -290,11 +295,6 @@ function StockRow({
   canTransact: boolean;
   onMove: (chemicalId: string, type: InventoryTransactionType) => void;
 }) {
-  // Gauge scale: full bar = 3× the reorder level (or the balance when no level is set).
-  const scale = Math.max(item.reorderLevel * 3, item.balance, 1);
-  const fill = Math.min(100, (item.balance / scale) * 100);
-  const marker = item.reorderLevel > 0 ? Math.min(100, (item.reorderLevel / scale) * 100) : null;
-
   return (
     <tr>
       <td>
@@ -310,18 +310,7 @@ function StockRow({
         <span className="ml-1 text-xs text-ink-500">{item.unit}</span>
       </td>
       <td data-label="Level">
-        <div className="relative h-2 rounded-full bg-ink-100" aria-hidden>
-          <div
-            className={cn(
-              'h-full rounded-full bg-gradient-to-r transition-[width] duration-1000 ease-out',
-              item.belowReorder ? 'from-warning/70 to-warning' : 'from-brand-600 to-brand-400'
-            )}
-            style={{ width: `${fill}%`, boxShadow: item.belowReorder ? '0 0 10px color-mix(in oklab, var(--color-warning) 50%, transparent)' : '0 0 10px color-mix(in oklab, var(--color-brand-400) 45%, transparent)' }}
-          />
-          {marker !== null ? (
-            <span className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-ink-700" style={{ left: `${marker}%` }} />
-          ) : null}
-        </div>
+        <StockLevel item={item} />
         <p className="mt-1.5 text-[11px] sm:whitespace-nowrap text-ink-500">
           {item.belowReorder ? (
             <span className="font-medium text-warning">Reorder now</span>
@@ -370,8 +359,9 @@ function MasterDataView() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'' | ChemicalCategory>('');
   const [includeInactive, setIncludeInactive] = useState(false);
+  const searched = useDebounced(search);
   const { data, isLoading, isError, refetch } = useListChemicalsQuery({
-    search: search || undefined,
+    search: searched || undefined,
     category: category || undefined,
     includeInactive,
     pageSize: 100,
@@ -381,6 +371,7 @@ function MasterDataView() {
   const [editing, setEditing] = useState<Chemical | undefined>(undefined);
 
   const chemicals = data?.items ?? [];
+  const filtered = Boolean(searched || category);
 
   return (
     <div className="space-y-5">
@@ -435,9 +426,30 @@ function MasterDataView() {
           </button>
         </Alert>
       ) : isLoading ? (
-        <Spinner label="Loading chemicals…" />
+        <TableSkeleton label="Loading chemicals…" columns={7} />
       ) : chemicals.length === 0 ? (
-        <EmptyState title="No chemicals found" description="Add the products your plants dose, with their supplier data." />
+        <EmptyState
+          title={filtered ? 'No chemicals match' : 'No chemicals yet'}
+          description={filtered ? 'Try a different name or category.' : 'Add the products your plants dose, with their supplier data.'}
+          action={
+            filtered ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setSearch('');
+                  setCategory('');
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : canManage ? (
+              <Button size="sm" onClick={() => setFormOpen(true)}>
+                Add a chemical
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <Card flush className="overflow-hidden">
           <div className="overflow-x-auto">

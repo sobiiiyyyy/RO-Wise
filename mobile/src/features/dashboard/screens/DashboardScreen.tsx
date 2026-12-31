@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Bell,
   ChevronRight,
   CircleAlert,
   Droplets,
@@ -28,7 +27,7 @@ import { useGetSummaryQuery } from '@/features/dashboard/api';
 import { ProcessHero } from '@/features/dashboard/components/ProcessHero';
 import { useCurrentUser, usePlantPermission } from '@/features/auth/hooks';
 import { usePlantContext } from '@/features/plants/hooks';
-import { formatNumber, formatShortDate, formatTime, greetingFor } from '@/lib/format';
+import { formatNumber, formatShortDate, formatTime, greetingFor, initials } from '@/lib/format';
 import { colors, fonts, radius, shadows, streams } from '@/theme';
 
 const STATUS_TONE: Record<ReadingStatus, PillTone> = {
@@ -105,7 +104,7 @@ export function DashboardScreen() {
         <View style={styles.header}>
           <BrandTile size={46} />
           <View style={styles.headerText}>
-            <Text style={styles.greeting}>{greetingFor().toUpperCase()}</Text>
+            <Text style={styles.greeting}>{greetingFor()}</Text>
             <Text style={styles.name} numberOfLines={1}>
               {firstName}
             </Text>
@@ -115,10 +114,7 @@ export function DashboardScreen() {
             accessibilityLabel="Open account"
             testID="open-profile"
           >
-            <View>
-              <Bell size={20} color={colors.ink[800]} />
-              <View style={styles.bellDot} />
-            </View>
+            <Text style={styles.initials}>{initials(user?.fullName ?? '')}</Text>
           </RoundIconButton>
         </View>
 
@@ -296,7 +292,9 @@ function QuickLink({
       style={({ pressed }) => [styles.quickLink, pressed && styles.pressed]}
     >
       {icon}
-      <Text style={styles.quickLinkText}>{title}</Text>
+      <Text style={styles.quickLinkText} numberOfLines={1} adjustsFontSizeToFit>
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -307,9 +305,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   headerText: { flex: 1 },
   greeting: {
-    fontFamily: fonts.bold,
-    fontSize: 11.5,
-    letterSpacing: 1.5,
+    fontFamily: fonts.medium,
+    fontSize: 13,
     color: colors.ink[500],
   },
   name: {
@@ -320,17 +317,7 @@ const styles = StyleSheet.create({
     color: colors.ink[900],
     marginTop: 1,
   },
-  bellDot: {
-    position: 'absolute',
-    top: -1,
-    right: -1,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.red[500],
-    borderWidth: 1.5,
-    borderColor: colors.white,
-  },
+  initials: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink[800] },
   block: { marginTop: 14 },
   kpiRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 6 },
@@ -362,7 +349,6 @@ const styles = StyleSheet.create({
   quickRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   quickLink: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -370,8 +356,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.ink[200],
     borderRadius: radius.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     ...shadows.card,
   },
-  quickLinkText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.ink[800] },
+  quickLinkText: {
+    width: '100%',
+    textAlign: 'center',
+    fontFamily: fonts.semibold,
+    fontSize: 12.5,
+    color: colors.ink[800],
+  },
 });

@@ -96,8 +96,17 @@ export async function insertUser(
   return row;
 }
 
-export async function assignPlant(client: Executor, userId: string, plantId: string, role: PlantRole): Promise<void> {
-  await client.query(`INSERT INTO plant_members (plant_id, user_id, role) VALUES ($1, $2, $3)`, [plantId, userId, role]);
+export async function assignPlants(
+  client: Executor,
+  userId: string,
+  assignments: readonly { plantId: string; role: PlantRole }[]
+): Promise<void> {
+  if (assignments.length === 0) return;
+  await client.query(
+    `INSERT INTO plant_members (user_id, plant_id, role)
+     SELECT $1, * FROM unnest($2::uuid[], $3::text[])`,
+    [userId, assignments.map((entry) => entry.plantId), assignments.map((entry) => entry.role)]
+  );
 }
 
 export async function existingPlantIds(plantIds: string[]): Promise<Set<string>> {

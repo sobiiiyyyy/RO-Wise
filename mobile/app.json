@@ -19,7 +19,7 @@
     "android": {
       "package": "com.rowise.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#04191f",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,6 +30,6 @@
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "./plugins/withWindowsCmakePaths", "./plugins/withUsbDemoNetwork"]
+    "plugins": ["expo-router", "./plugins/withWindowsCmakePaths", "./plugins/withUsbDemoNetwork", "./plugins/withBrandSplash"]
   }
 }

@@ -39,6 +39,9 @@ leaves an attacker facing the next, and every attempt leaves a trace in the audi
 
 Rate limits on top: 5 requests per 15 min per IP for step 1, 10 for steps 2 and 3.
 
+Other mail has limits too: 10 sign-in codes per account and 30 credential e-mails per
+administrator every 15 min.
+
 ## Session timeout
 
 | Layer | Limit | What the user sees |
@@ -59,8 +62,8 @@ times out on schedule when it wakes. All values are in `.env` (`SESSION_*`) and
   Use work accounts with two-step verification on the mailbox.
 - **Sign-in requires a password and a single-use e-mail code.** Development accounts using
   the reserved demo domain receive the code in the Windows user's local demo mailbox.
-- **HTTPS is required in production.** Set `COOKIE_SECURE=true` behind TLS; over plain HTTP the
-  cookie and password travel unencrypted.
+- **HTTPS is required in production.** Set `COOKIE_SECURE=true` behind TLS (the API refuses to start in
+  production without it); over plain HTTP the cookie and password travel unencrypted.
 - **Per-IP limits can be spread across many IPs.** The per-account lockout and per-account reset
   quota cover that case.
 

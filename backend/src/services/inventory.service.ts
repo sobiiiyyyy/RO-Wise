@@ -23,6 +23,7 @@ import { writeAudit } from './audit.service.ts';
  *   • the plant must be in the caller's scope (404 otherwise, as everywhere)
  *   • a transaction can only be posted against a chemical the plant stocks
  *   • consumption and negative adjustments may not take the balance below zero
+ *   • a movement sent twice with the same id is recorded once
  *   • only an inventory:configure holder may post adjustments or change stock settings
  */
 
@@ -113,11 +114,32 @@ export async function recordTransaction(
     }
 
     const quantity = signedQuantity(input.type, input.quantity);
+    const movement = {
+      id: input.id ?? null,
+      plantId,
+      chemicalId: input.chemicalId,
+      type: input.type,
+      quantity,
+      occurredAt: input.occurredAt ?? null,
+      batchNumber: input.batchNumber ?? null,
+      supplier: input.supplier ?? null,
+      unitCost: input.unitCost ?? null,
+      expiryDate: input.expiryDate ?? null,
+      notes: input.notes ?? null,
+      recordedBy: actor.userId,
+    };
 
     const created = await withTransaction(async (client) => {
       if (!(await inventoryRepository.lockStockItem(client, plantId, input.chemicalId))) {
         throw notFound('This chemical is not stocked at this plant');
       }
+
+      // Before the balance check: the first save may be what used up the stock.
+      const repeat = input.id ? await inventoryRepository.findRepeat(client, movement) : null;
+      if (repeat === 'different') {
+        throw conflict('This movement was already saved with different details. Check the stock ledger before recording another.');
+      }
+      if (repeat === 'same') return null;
 
       if (quantity < 0) {
         const balance = await inventoryRepository.currentBalance(client, plantId, input.chemicalId);
@@ -130,31 +152,21 @@ export async function recordTransaction(
         }
       }
 
-      return inventoryRepository.insertTransaction(client, {
+      return inventoryRepository.insertTransaction(client, movement);
+    });
+
+    if (created) {
+      await writeAudit({
+        userId: actor.userId,
+        action: `inventory.${input.type}`,
+        entityType: 'inventory_transaction',
+        entityId: created.id,
         plantId,
-        chemicalId: input.chemicalId,
-        type: input.type,
-        quantity,
-        occurredAt: input.occurredAt ?? null,
-        batchNumber: input.batchNumber ?? null,
-        supplier: input.supplier ?? null,
-        unitCost: input.unitCost ?? null,
-        expiryDate: input.expiryDate ?? null,
-        notes: input.notes ?? null,
-        recordedBy: actor.userId,
+        metadata: { chemicalId: input.chemicalId, quantity },
       });
-    });
+    }
 
-    await writeAudit({
-      userId: actor.userId,
-      action: `inventory.${input.type}`,
-      entityType: 'inventory_transaction',
-      entityId: created.id,
-      plantId,
-      metadata: { chemicalId: input.chemicalId, quantity },
-    });
-
-    const transaction = await inventoryRepository.findTransaction(created.id);
+    const transaction = await inventoryRepository.findTransaction(created?.id ?? (input.id as string));
     if (!transaction) throw new AppError({ status: 500, code: 'INTERNAL_ERROR', message: 'Transaction vanished' });
     return transaction;
   });

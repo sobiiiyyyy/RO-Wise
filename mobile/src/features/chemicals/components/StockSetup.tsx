@@ -7,6 +7,7 @@ import { Alert, ErrorState, Spinner } from '@/components/ui/Feedback';
 import { Chips } from '@/components/ui/Segmented';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/errors';
+import { useDebounced } from '@/lib/useDebounced';
 import { text } from '@/theme';
 import { useAddStockItemMutation, useListChemicalsQuery } from '../api';
 
@@ -18,7 +19,7 @@ export function StockSetup({ plantId, stock }: { plantId: string; stock: StockIt
   const [unit, setUnit] = useState<StockUnit>('kg');
   const [level, setLevel] = useState('0');
   const [error, setError] = useState('');
-  const catalog = useListChemicalsQuery({ search, page, pageSize: 15 }, { skip: !open });
+  const catalog = useListChemicalsQuery({ search: useDebounced(search), page, pageSize: 15 }, { skip: !open });
   const [addItem, mutation] = useAddStockItemMutation();
   const available =
     catalog.currentData?.items.filter((c) => !stock.some((s) => s.chemical.id === c.id)) ?? [];

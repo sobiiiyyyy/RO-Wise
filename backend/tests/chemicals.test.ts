@@ -162,6 +162,34 @@ describe('plant inventory', () => {
     expect(over.body.error.message).toMatch(/Insufficient stock/);
   });
 
+  it('records a repeated save once, and refuses to reuse its id for something else', async () => {
+    const { manager, operator, chemicalId, base } = await setup();
+    await request(app).post(base).set(manager.auth).send({ chemicalId, unit: 'kg' });
+    const movement = { id: '66666666-6666-4666-8666-666666666666', chemicalId, type: 'receipt', quantity: 25, notes: 'Drum 4' };
+    const post = (body: object, auth = operator.auth) => request(app).post(`${base}/transactions`).set(auth).send(body);
+
+    // The same save sent five times at once, then again later: a dropped reply or a double tap.
+    const together = await Promise.all(Array.from({ length: 5 }, () => post(movement)));
+    const later = await post(movement);
+    expect([...together, later].map((response) => response.status)).toEqual([201, 201, 201, 201, 201, 201]);
+    expect(new Set([...together, later].map((response) => response.body.data.id)).size).toBe(1);
+
+    const changed = await post({ ...movement, quantity: 30 });
+    expect(changed.status).toBe(409);
+    expect(changed.body.error.message).toMatch(/already saved/i);
+    expect((await post(movement, manager.auth)).status).toBe(409);
+
+    // Using up the stock must not turn a late repeat of that same save into an error.
+    const use = { id: '77777777-7777-4777-8777-777777777777', chemicalId, type: 'consumption', quantity: 25 };
+    expect((await post(use)).status).toBe(201);
+    expect((await post(use)).status).toBe(201);
+
+    const stock = await request(app).get(base).set(operator.auth);
+    expect(stock.body.data[0].balance).toBe(0);
+    const ledger = await request(app).get(`${base}/transactions`).set(operator.auth);
+    expect(ledger.body.meta.total).toBe(2);
+  });
+
   it('reserves adjustments and stock settings for managers', async () => {
     const { manager, operator, viewer, chemicalId, base } = await setup();
     expect((await request(app).post(base).set(operator.auth).send({ chemicalId })).status).toBe(403);

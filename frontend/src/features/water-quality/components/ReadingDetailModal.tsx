@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { SAMPLE_POINT_LABELS, type ReadingDetail, type ReadingStatus } from '@ro-wise/shared';
+import { SAMPLE_POINT_LABELS, unitLabel, type ReadingDetail, type ReadingStatus } from '@ro-wise/shared';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -109,7 +109,7 @@ export function ReadingDetailModal({ readingId, onClose }: ReadingDetailModalPro
                 <tr key={item.parameterId}>
                   <td className="py-2">{item.name}</td>
                   <td className="py-2 text-right font-mono">
-                    {item.value} {item.unit}
+                    {item.value} {unitLabel(item.unit)}
                   </td>
                   <td className="py-2 text-right font-mono text-ink-500">
                     {item.minAllowed ?? '—'}–{item.maxAllowed ?? '—'}
@@ -178,7 +178,7 @@ function DraftEditor({ reading }: { reading: ReadingDetail }) {
 
 
   return <section className="space-y-2">
-    {reading.items.map((item, index) => <label className="block" key={item.parameterId}>{item.name} ({item.unit})
+    {reading.items.map((item, index) => <label className="block" key={item.parameterId}>{item.name} ({unitLabel(item.unit)})
       <Input type="number" step="any" value={values[index] ?? ''} onChange={event => {
         const text = event.target.value;
         setValues(previous => previous.map((value, i) => i === index ? text : value));

@@ -13,6 +13,9 @@ const dateOnly = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'sh
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 export const formatDate = (iso: string): string => dateOnly.format(new Date(iso));
 
+const dayMonth = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+export const formatDayMonth = (iso: string): string => dayMonth.format(new Date(iso));
+
 export function formatNumber(value: number | null | undefined, maximumFractionDigits = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
   return value.toLocaleString(undefined, { maximumFractionDigits });

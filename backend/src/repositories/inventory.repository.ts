@@ -106,6 +106,42 @@ export async function lockStockItem(client: Executor, plantId: string, chemicalI
   return (result.rowCount ?? 0) > 0;
 }
 
+/**
+ * Whether this client-chosen id is already in the ledger, and if so whether it is the same
+ * movement. Call it after lockStockItem, so that simultaneous repeats queue up behind the first.
+ */
+export async function findRepeat(
+  client: Executor,
+  input: NewInventoryTransaction
+): Promise<'same' | 'different' | null> {
+  const result = await client.query<{ same: boolean }>(
+    `SELECT plant_id = $2 AND chemical_id = $3 AND type = $4 AND quantity = $5::numeric(14, 3)
+            AND occurred_at = COALESCE($6::timestamptz, occurred_at)
+            AND batch_number IS NOT DISTINCT FROM $7 AND supplier IS NOT DISTINCT FROM $8
+            AND unit_cost IS NOT DISTINCT FROM $9::numeric(14, 4)
+            AND expiry_date IS NOT DISTINCT FROM $10::date
+            AND notes IS NOT DISTINCT FROM $11 AND recorded_by = $12 AS same
+       FROM inventory_transactions WHERE id = $1`,
+    [
+      input.id,
+      input.plantId,
+      input.chemicalId,
+      input.type,
+      input.quantity,
+      input.occurredAt,
+      input.batchNumber,
+      input.supplier,
+      input.unitCost,
+      input.expiryDate,
+      input.notes,
+      input.recordedBy,
+    ]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return row.same ? 'same' : 'different';
+}
+
 export async function insertTransaction(
   client: Executor,
   input: NewInventoryTransaction
@@ -113,8 +149,9 @@ export async function insertTransaction(
   const result = await client.query<{ id: string }>(
     `INSERT INTO inventory_transactions
        (plant_id, chemical_id, type, quantity, occurred_at, batch_number, supplier,
-        unit_cost, expiry_date, notes, recorded_by)
-     VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9, $10, $11)
+        unit_cost, expiry_date, notes, recorded_by, id)
+     VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9, $10, $11,
+             COALESCE($12::uuid, gen_random_uuid()))
      RETURNING id`,
     [
       input.plantId,
@@ -128,6 +165,7 @@ export async function insertTransaction(
       input.expiryDate,
       input.notes,
       input.recordedBy,
+      input.id,
     ]
   );
   const row = result.rows[0];

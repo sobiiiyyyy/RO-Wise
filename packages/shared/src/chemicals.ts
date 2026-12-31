@@ -139,6 +139,8 @@ const isoDateTime = z.iso.datetime({ offset: true });
 
 export const createInventoryTransactionSchema = z
   .object({
+    /** Chosen by the client when the form opens, so a repeated save is recorded only once. */
+    id: z.uuid().optional(),
     chemicalId: z.uuid('Choose a chemical'),
     type: z.enum(INVENTORY_TRANSACTION_TYPES),
     /** Receipts and consumptions are positive; an adjustment may be negative. */
@@ -159,6 +161,14 @@ export const createInventoryTransactionSchema = z
     path: ['quantity'],
   });
 export type CreateInventoryTransactionInput = z.infer<typeof createInventoryTransactionSchema>;
+
+/** Random v4 UUID. `crypto.randomUUID` is missing on phones and on plain-http pages. */
+export function newTransactionId(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (slot) => {
+    const digit = Math.floor(Math.random() * 16);
+    return (slot === 'x' ? digit : (digit & 3) | 8).toString(16);
+  });
+}
 
 export const inventoryTransactionQuerySchema = paginationSchema.extend({
   chemicalId: z.uuid().optional(),

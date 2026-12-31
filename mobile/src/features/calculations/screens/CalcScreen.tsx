@@ -371,9 +371,8 @@ export function CalcScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <PageHeader
-          eyebrow="CALCULATION ENGINE"
           title={tab === 'ro' ? 'RO performance' : 'Chemical dosing'}
-          subtitle="Validated engineering calculations for decision support"
+          subtitle="Results support your decision. RO-Wise never controls equipment."
           action={
             <RoundIconButton
               accessibilityLabel="Open unit converter"

@@ -14,6 +14,7 @@ import {
 import {
   READING_STATUS_LABELS,
   SAMPLE_POINT_LABELS,
+  unitLabel,
   type ReadingDetail,
   type ReadingItem,
   type ReadingStatus,
@@ -294,7 +295,7 @@ function MeasurementCard({ item, decimals }: { item: ReadingItem; decimals: numb
         <Text style={styles.measureValue} numberOfLines={1} adjustsFontSizeToFit>
           {valueText}
         </Text>
-        <Text style={styles.measureUnit}>{item.unit}</Text>
+        <Text style={styles.measureUnit}>{unitLabel(item.unit)}</Text>
       </View>
       <Text style={styles.measureBounds} numberOfLines={1}>
         {bounds}
@@ -428,7 +429,7 @@ function DraftEditor({ reading }: { reading: ReadingDetail }) {
 
 
   return <View style={{ gap: 10 }}>
-    {reading.items.map((item, index) => <TextField key={item.parameterId} label={item.name + ' (' + item.unit + ')'}
+    {reading.items.map((item, index) => <TextField key={item.parameterId} label={item.name + ' (' + unitLabel(item.unit) + ')'}
       value={values[index] ?? ''} keyboardType="decimal-pad"
       onChangeText={text => setValues(previous => previous.map((value, i) => i === index ? text : value))} />)}
     <TextField label="Draft notes" value={notes} maxLength={1000} onChangeText={setNotes} />

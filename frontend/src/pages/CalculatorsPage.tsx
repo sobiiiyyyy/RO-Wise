@@ -40,9 +40,8 @@ export function CalculatorsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Calculation engine"
         title="RO performance & dosing"
-        description="Validated engineering calculations for decision support. Results inform qualified staff — they never drive equipment."
+        description="Results support your decision. RO-Wise never controls equipment."
       />
 
       <Tabs<Tab>
@@ -134,7 +133,7 @@ function PerformanceCalculator() {
   }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
       <Card>
         <CardHeader
           title="Operating data"

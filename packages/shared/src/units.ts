@@ -186,3 +186,11 @@ export function convert(value: number, from: string, to: string): ConversionResu
     category: source.category.key,
   };
 }
+
+/** How a unit is written for people: the registry keys stay plain ASCII. */
+export function unitLabel(unit: string): string {
+  return unit
+    .replace(/^deg(?=[CF]$)/, '°')
+    .replace(/^u(?=S\/)/, 'µ')
+    .replace(/(?<=m)[23](?=$|\/)/g, (digit) => (digit === '2' ? '²' : '³'));
+}

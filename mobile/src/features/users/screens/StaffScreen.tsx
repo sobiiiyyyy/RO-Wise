@@ -20,6 +20,7 @@ import { StaffCard } from '../components/StaffCard';
 import { usePlantContext } from '@/features/plants/hooks';
 import { confirmAction } from '@/lib/confirm';
 import { ApiError } from '@/lib/errors';
+import { useDebounced } from '@/lib/useDebounced';
 import { text } from '@/theme';
 import {
   useCreateUserMutation,
@@ -99,7 +100,7 @@ export function StaffScreen() {
   const [issued, setIssued] = useState<IssuedCredentialsResponse | null>(null);
   const [error, setError] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const staff = useListUsersQuery({ search, page, pageSize: 15 });
+  const staff = useListUsersQuery({ search: useDebounced(search), page, pageSize: 15 });
   const [update, updating] = useUpdateUserMutation();
   const [reset, resetting] = useResetCredentialsMutation();
 
@@ -193,7 +194,10 @@ export function StaffScreen() {
         ) : staff.isError ? (
           <ErrorState message={ApiError.from(staff.error).message} onRetry={staff.refetch} />
         ) : !staff.currentData?.items.length ? (
-          <EmptyState title="No matching accounts" />
+          <EmptyState
+            title="No matching accounts"
+            action={<Button title="Clear search" variant="outline" onPress={() => setSearch('')} />}
+          />
         ) : (
           staff.currentData.items.map((account) => (
             <StaffCard

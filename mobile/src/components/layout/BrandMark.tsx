@@ -1,6 +1,7 @@
-import { Droplet } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme';
+// The web logo (frontend ChemieMark), drawn to a picture so both apps show the same one.
+import logo from '../../../assets/logo-mark.png';
 
 interface BrandMarkProps {
   /** Light lockup for dark backgrounds (login hero). */
@@ -8,26 +9,24 @@ interface BrandMarkProps {
   compact?: boolean;
 }
 
-/** Standalone droplet tile, used beside the dashboard greeting. */
+/** The logo on its tile, used beside the dashboard greeting. */
 export function BrandTile({ size = 46 }: { size?: number }) {
   return (
     <View
       style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.3) }]}
       accessibilityLabel="RO-Wise"
     >
-      <Droplet size={Math.round(size * 0.55)} color={colors.brand[700]} strokeWidth={2.2} />
-      <View style={styles.wave} />
+      <Image source={logo} style={{ width: size * 0.82, height: size * 0.82 }} />
     </View>
   );
 }
 
-/** RO-Wise lockup — droplet tile + wordmark. */
+/** RO-Wise lockup: logo tile and wordmark. */
 export function BrandMark({ inverted = false, compact = false }: BrandMarkProps) {
   return (
     <View style={styles.row} accessibilityLabel="RO-Wise">
       <View style={[styles.tile, compact && styles.tileCompact]}>
-        <Droplet size={compact ? 22 : 30} color={colors.brand[700]} strokeWidth={2.2} />
-        <View style={styles.wave} />
+        <Image source={logo} style={compact ? styles.logoCompact : styles.logo} />
       </View>
       <View>
         <Text style={[styles.wordmark, compact && styles.wordmarkCompact, inverted && styles.wordmarkInverted]}>
@@ -53,15 +52,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tileCompact: { width: 38, height: 38, borderRadius: radius.md },
-  wave: {
-    position: 'absolute',
-    bottom: -9,
-    left: -4,
-    right: -4,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: 'rgba(0,156,157,0.18)',
-  },
+  logo: { width: 43, height: 43 },
+  logoCompact: { width: 31, height: 31 },
   wordmark: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.ink[900], letterSpacing: -0.4 },
   wordmarkCompact: { fontSize: 19 },
   wordmarkInverted: { color: colors.white },

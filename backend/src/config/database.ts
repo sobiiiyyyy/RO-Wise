@@ -25,9 +25,27 @@ pool.on('error', (error) => {
   logger.error({ err: error }, 'postgres: idle client error');
 });
 
+/** Statements run by the current request, logged as `queries` when it completes. */
+export const requestQueries = new AsyncLocalStorage<{ count: number }>();
+
+function counted<T extends pg.Pool | pg.PoolClient>(target: T): T {
+  return new Proxy(target, {
+    get(object, property) {
+      const value: unknown = Reflect.get(object, property, object);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        const current = property === 'query' ? requestQueries.getStore() : undefined;
+        if (current) current.count += 1;
+        return value.apply(object, args);
+      };
+    },
+  });
+}
+
+const countedPool = counted(pool);
 const transactions = new AsyncLocalStorage<pg.PoolClient>();
 export const currentClient = () => transactions.getStore();
-export const executor = () => currentClient() ?? pool;
+export const executor = () => currentClient() ?? countedPool;
 
 export async function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
   text: string,
@@ -43,7 +61,7 @@ export async function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
 export async function withTransaction<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const existing = currentClient();
   if (existing) return fn(existing);
-  const client = await pool.connect();
+  const client = counted(await pool.connect());
   try {
     await client.query('BEGIN');
     const result = await transactions.run(client, () => fn(client));

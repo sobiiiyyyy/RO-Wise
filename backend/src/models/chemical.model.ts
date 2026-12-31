@@ -149,6 +149,7 @@ export function signedQuantity(type: InventoryTransactionType, quantity: number)
 }
 
 export interface NewInventoryTransaction {
+  id: string | null;
   plantId: string;
   chemicalId: string;
   type: InventoryTransactionType;

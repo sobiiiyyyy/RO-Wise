@@ -5,19 +5,17 @@ import { ArrowLeft, X } from 'lucide-react-native';
 import { colors, fonts, radius, shadows, text } from '@/theme';
 
 interface PageHeaderProps {
-  eyebrow?: string;
   title: string;
   subtitle?: ReactNode;
   action?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Tab-screen header: eyebrow, large title, subtitle and a right-hand action. */
-export function PageHeader({ eyebrow, title, subtitle, action, style }: PageHeaderProps) {
+/** Tab-screen header: large title, subtitle and a right-hand action. */
+export function PageHeader({ title, subtitle, action, style }: PageHeaderProps) {
   return (
     <View style={[styles.pageHeader, style]}>
       <View style={styles.pageHeaderText}>
-        {eyebrow ? <Text style={text.eyebrow}>{eyebrow}</Text> : null}
         <Text style={styles.pageTitle}>{title}</Text>
         {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
       </View>
@@ -127,7 +125,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   pageHeaderText: { flex: 1 },
-  pageTitle: { ...text.pageTitle, marginTop: 4 },
+  pageTitle: text.pageTitle,
   pageSubtitle: { ...text.pageSubtitle, marginTop: 6 },
   pageHeaderAction: { paddingTop: 2 },
   round: {
